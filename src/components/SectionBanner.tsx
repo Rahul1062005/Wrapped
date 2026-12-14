@@ -94,7 +94,7 @@ export function SectionBanner({
       <button
         type="button"
         onClick={onToggle}
-        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[4px] bg-transparent px-7 py-7 text-left outline-none transition-colors duration-300 focus:outline-none focus-visible:outline-none sm:px-9 sm:py-8"
+        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[4px] bg-transparent px-7 py-9 text-left outline-none transition-transform duration-300 ease-out hover:translate-x-2 hover:-translate-y-1 hover:scale-[1.016] focus:outline-none focus-visible:outline-none sm:px-9 sm:py-11"
         style={{
           borderLeftColor: palette.accent,
         }}
@@ -155,7 +155,7 @@ export function SectionBanner({
             </span>
           </div>
 
-          <div className="transition-transform duration-300 ease-out group-hover:translate-x-4">
+          <div className="transition-transform duration-300 ease-out group-hover:translate-x-2">
             <h3 className="font-display-wide origin-left text-[1.75rem] leading-[1.04] font-extrabold tracking-[-0.02em] text-[var(--text-primary)] sm:inline-block sm:scale-x-[1.28] sm:scale-y-[0.88] sm:text-[2.25rem] md:text-[2.45rem]">
               {title}
             </h3>
