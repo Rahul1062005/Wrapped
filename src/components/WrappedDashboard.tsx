@@ -180,7 +180,7 @@ export function WrappedDashboard({
   }, [visibleCategories]);
 
   return (
-    <div className="min-h-screen pb-20">
+    <div className="flex min-h-screen flex-col">
       {/* Top Bar */}
       <header className="flex w-full items-center justify-between gap-3 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-14">
         <div className="font-mono-label truncate text-[11px] tracking-[0.22em] text-[var(--text-secondary)] uppercase sm:text-xs">
@@ -410,7 +410,7 @@ export function WrappedDashboard({
       </main>
 
       {/* Footer */}
-      <footer className="mt-20 border-t border-[var(--border-subtle)] px-5 py-6 sm:px-10 lg:px-14">
+      <footer className="mt-auto px-5 pt-24 pb-7 sm:px-10 lg:px-14">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
           <span>
             {user.displayName}&apos;s {activeYear} Wrapped
