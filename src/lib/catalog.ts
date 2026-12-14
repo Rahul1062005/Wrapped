@@ -79,8 +79,8 @@ export const SECTIONS: SectionMeta[] = [
     key: "biggest-misses",
     number: "04",
     color: "rose",
-    getTitle: () => "Biggest Misses",
-    getDescription: (year) => `Hyped ${year} releases that fell short of expectations.`,
+    getTitle: (year) => `Worst of ${year}`,
+    getDescription: () => "The biggest misses and disappointments of the year.",
   },
 ];
 

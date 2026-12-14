@@ -23,8 +23,6 @@ const COLOR_STYLES: Record<
     lineIdle: string;
     lineHover: string;
     badgeBorder: string;
-    leftGlowIdle: string;
-    leftGlowHover: string;
   }
 > = {
   blue: {
@@ -38,8 +36,6 @@ const COLOR_STYLES: Record<
     lineHover:
       "linear-gradient(90deg, rgba(46, 180, 239, 0.85) 0%, rgba(46, 180, 239, 0.34) 62%, transparent 94%)",
     badgeBorder: "rgba(46, 180, 239, 0.55)",
-    leftGlowIdle: "-6px 0 22px -10px rgba(46, 180, 239, 0.28)",
-    leftGlowHover: "-10px 0 34px -6px rgba(46, 180, 239, 0.55)",
   },
   emerald: {
     accent: "#24cc87",
@@ -52,8 +48,6 @@ const COLOR_STYLES: Record<
     lineHover:
       "linear-gradient(90deg, rgba(36, 204, 135, 0.85) 0%, rgba(36, 204, 135, 0.34) 62%, transparent 94%)",
     badgeBorder: "rgba(36, 204, 135, 0.55)",
-    leftGlowIdle: "-6px 0 22px -10px rgba(36, 204, 135, 0.26)",
-    leftGlowHover: "-10px 0 34px -6px rgba(36, 204, 135, 0.52)",
   },
   amber: {
     accent: "#eeb01e",
@@ -66,8 +60,6 @@ const COLOR_STYLES: Record<
     lineHover:
       "linear-gradient(90deg, rgba(238, 176, 30, 0.85) 0%, rgba(238, 176, 30, 0.34) 62%, transparent 94%)",
     badgeBorder: "rgba(238, 176, 30, 0.55)",
-    leftGlowIdle: "-6px 0 22px -10px rgba(238, 176, 30, 0.26)",
-    leftGlowHover: "-10px 0 34px -6px rgba(238, 176, 30, 0.52)",
   },
   rose: {
     accent: "#e85470",
@@ -80,8 +72,6 @@ const COLOR_STYLES: Record<
     lineHover:
       "linear-gradient(90deg, rgba(232, 84, 112, 0.85) 0%, rgba(232, 84, 112, 0.34) 62%, transparent 94%)",
     badgeBorder: "rgba(232, 84, 112, 0.55)",
-    leftGlowIdle: "-6px 0 22px -10px rgba(232, 84, 112, 0.26)",
-    leftGlowHover: "-10px 0 34px -6px rgba(232, 84, 112, 0.52)",
   },
 };
 
@@ -100,20 +90,13 @@ export function SectionBanner({
 
   return (
     <section className="space-y-6">
-      {/* Open-Ended Banner Header matching Image 1 */}
+      {/* Open-Ended Banner Header matching reference image */}
       <button
         type="button"
         onClick={onToggle}
-        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[4px] bg-transparent px-6 py-6 text-left outline-none transition-all duration-300 ease-out hover:translate-x-3 hover:-translate-y-1 hover:scale-[1.018] focus:outline-none focus-visible:outline-none sm:px-8 sm:py-7"
+        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[4px] bg-transparent px-7 py-7 text-left outline-none transition-colors duration-300 focus:outline-none focus-visible:outline-none sm:px-9 sm:py-8"
         style={{
           borderLeftColor: palette.accent,
-          boxShadow: palette.leftGlowIdle,
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.boxShadow = palette.leftGlowHover;
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.boxShadow = palette.leftGlowIdle;
         }}
       >
         {/* Top fading border (open at right end) */}
@@ -172,13 +155,13 @@ export function SectionBanner({
             </span>
           </div>
 
-          <div className="transition-transform duration-300 ease-out group-hover:translate-x-2">
-            <h3 className="font-display-wide origin-left text-[1.7rem] leading-[1.04] font-extrabold tracking-[-0.02em] text-[var(--text-primary)] sm:inline-block sm:scale-x-[1.28] sm:scale-y-[0.88] sm:text-[2.15rem] md:text-[2.35rem]">
+          <div className="transition-transform duration-300 ease-out group-hover:translate-x-4">
+            <h3 className="font-display-wide origin-left text-[1.75rem] leading-[1.04] font-extrabold tracking-[-0.02em] text-[var(--text-primary)] sm:inline-block sm:scale-x-[1.28] sm:scale-y-[0.88] sm:text-[2.25rem] md:text-[2.45rem]">
               {title}
             </h3>
           </div>
 
-          <p className="mt-2 text-xs text-[var(--text-secondary)] sm:text-[13px]">
+          <p className="mt-2.5 text-xs text-[var(--text-secondary)] sm:text-[13px]">
             {description}
           </p>
         </div>

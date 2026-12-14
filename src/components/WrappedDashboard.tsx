@@ -322,7 +322,7 @@ export function WrappedDashboard({
 
       {/* Active Category Header + Sections */}
       <main className="w-full px-5 pt-10 sm:px-10 sm:pt-12 lg:px-14">
-        <div className="mx-auto w-full max-w-[1060px]">
+        <div className="mx-auto w-full max-w-[1120px]">
           {/* Category Centered Heading */}
           <div className="text-center">
             <p className="font-mono-label text-[10px] tracking-[0.26em] text-[var(--accent)] uppercase">
@@ -378,6 +378,18 @@ export function WrappedDashboard({
           </div>
         </div>
       </main>
+
+      {/* Footer */}
+      <footer className="mt-20 border-t border-[var(--border-subtle)] px-5 py-6 sm:px-10 lg:px-14">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+          <span>
+            {user.displayName}&apos;s {activeYear} Wrapped
+          </span>
+          <span>
+            {visibleCategories.map((c) => c.label).join(" · ")}
+          </span>
+        </div>
+      </footer>
 
       {/* Settings Drawer */}
       <SettingsDrawer
