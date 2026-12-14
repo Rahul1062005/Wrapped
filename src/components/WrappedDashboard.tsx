@@ -265,17 +265,20 @@ export function WrappedDashboard({
       </header>
 
       {/* Hero Section */}
-      <section className="relative mx-auto w-full max-w-6xl px-4 pt-5 pb-9 sm:px-8 sm:pt-7 sm:pb-12">
-        <div className="border-t border-[var(--border-subtle)] pt-8 sm:pt-11">
+      <section className="relative mx-auto w-full max-w-6xl px-4 pt-5 pb-10 sm:px-8 sm:pt-7 sm:pb-12">
+        <div className="border-t border-[var(--border-subtle)] pt-9 sm:pt-12">
           <div className="max-w-4xl">
-            <h1 className="font-editorial text-[2.15rem] leading-[1.08] font-bold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[3.1rem] lg:text-[3.6rem]">
+            <h1 className="font-editorial text-[2.25rem] leading-[1.06] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[3.25rem] lg:text-[3.75rem]">
               Hi, I&apos;m {user.displayName} — Welcome to My
               <br />
-              <span className="italic" style={{ color: "var(--accent)" }}>
+              <span
+                className="font-medium italic"
+                style={{ color: "var(--accent)" }}
+              >
                 {activeYear} Wrapped
               </span>
             </h1>
-            <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-[var(--text-secondary)] sm:mt-5 sm:text-[15px]">
+            <p className="mt-4 max-w-xl text-[13px] leading-[1.65] text-[var(--text-secondary)] sm:mt-5 sm:text-[14.5px]">
               A personal year in review across {enabledCategorySummary}—built to
               capture standout {activeYear} releases, older discoveries, and the
               biggest misses of the year.
@@ -345,7 +348,7 @@ export function WrappedDashboard({
         </div>
 
         {/* Section List */}
-        <div className="mt-8 space-y-6">
+        <div className="mx-auto mt-9 max-w-5xl space-y-7">
           {categorySections.map((sec) => {
             const sectionItems = items.filter(
               (item) =>

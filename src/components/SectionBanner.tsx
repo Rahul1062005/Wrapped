@@ -20,7 +20,8 @@ const COLOR_STYLES: Record<
     accent: string;
     gradientIdle: string;
     gradientHover: string;
-    borderHover: string;
+    lineIdle: string;
+    lineHover: string;
     badgeBorder: string;
     glowShadow: string;
   }
@@ -28,42 +29,54 @@ const COLOR_STYLES: Record<
   blue: {
     accent: "#38a3e0",
     gradientIdle:
-      "linear-gradient(90deg, rgba(56, 163, 224, 0.14) 0%, rgba(56, 163, 224, 0.04) 55%, transparent 100%)",
+      "linear-gradient(90deg, rgba(56, 163, 224, 0.15) 0%, rgba(56, 163, 224, 0.06) 42%, transparent 82%)",
     gradientHover:
-      "linear-gradient(90deg, rgba(56, 163, 224, 0.34) 0%, rgba(56, 163, 224, 0.15) 48%, rgba(56, 163, 224, 0.03) 82%, transparent 100%)",
-    borderHover: "rgba(56, 163, 224, 0.45)",
+      "linear-gradient(90deg, rgba(56, 163, 224, 0.36) 0%, rgba(56, 163, 224, 0.18) 45%, rgba(56, 163, 224, 0.04) 76%, transparent 94%)",
+    lineIdle:
+      "linear-gradient(90deg, rgba(56, 163, 224, 0.35) 0%, rgba(56, 163, 224, 0.1) 52%, transparent 86%)",
+    lineHover:
+      "linear-gradient(90deg, rgba(56, 163, 224, 0.78) 0%, rgba(56, 163, 224, 0.28) 58%, transparent 92%)",
     badgeBorder: "rgba(56, 163, 224, 0.45)",
-    glowShadow: "0 12px 36px -14px rgba(56, 163, 224, 0.28)",
+    glowShadow: "0 18px 44px -16px rgba(56, 163, 224, 0.34)",
   },
   emerald: {
     accent: "#28c281",
     gradientIdle:
-      "linear-gradient(90deg, rgba(40, 194, 129, 0.14) 0%, rgba(40, 194, 129, 0.04) 55%, transparent 100%)",
+      "linear-gradient(90deg, rgba(40, 194, 129, 0.14) 0%, rgba(40, 194, 129, 0.05) 42%, transparent 82%)",
     gradientHover:
-      "linear-gradient(90deg, rgba(40, 194, 129, 0.32) 0%, rgba(40, 194, 129, 0.14) 48%, rgba(40, 194, 129, 0.03) 82%, transparent 100%)",
-    borderHover: "rgba(40, 194, 129, 0.45)",
+      "linear-gradient(90deg, rgba(40, 194, 129, 0.34) 0%, rgba(40, 194, 129, 0.16) 45%, rgba(40, 194, 129, 0.03) 76%, transparent 94%)",
+    lineIdle:
+      "linear-gradient(90deg, rgba(40, 194, 129, 0.35) 0%, rgba(40, 194, 129, 0.1) 52%, transparent 86%)",
+    lineHover:
+      "linear-gradient(90deg, rgba(40, 194, 129, 0.78) 0%, rgba(40, 194, 129, 0.28) 58%, transparent 92%)",
     badgeBorder: "rgba(40, 194, 129, 0.45)",
-    glowShadow: "0 12px 36px -14px rgba(40, 194, 129, 0.25)",
+    glowShadow: "0 18px 44px -16px rgba(40, 194, 129, 0.3)",
   },
   amber: {
     accent: "#e5a91a",
     gradientIdle:
-      "linear-gradient(90deg, rgba(229, 169, 26, 0.14) 0%, rgba(229, 169, 26, 0.04) 55%, transparent 100%)",
+      "linear-gradient(90deg, rgba(229, 169, 26, 0.14) 0%, rgba(229, 169, 26, 0.05) 42%, transparent 82%)",
     gradientHover:
-      "linear-gradient(90deg, rgba(229, 169, 26, 0.32) 0%, rgba(229, 169, 26, 0.14) 48%, rgba(229, 169, 26, 0.03) 82%, transparent 100%)",
-    borderHover: "rgba(229, 169, 26, 0.45)",
+      "linear-gradient(90deg, rgba(229, 169, 26, 0.34) 0%, rgba(229, 169, 26, 0.16) 45%, rgba(229, 169, 26, 0.03) 76%, transparent 94%)",
+    lineIdle:
+      "linear-gradient(90deg, rgba(229, 169, 26, 0.35) 0%, rgba(229, 169, 26, 0.1) 52%, transparent 86%)",
+    lineHover:
+      "linear-gradient(90deg, rgba(229, 169, 26, 0.78) 0%, rgba(229, 169, 26, 0.28) 58%, transparent 92%)",
     badgeBorder: "rgba(229, 169, 26, 0.45)",
-    glowShadow: "0 12px 36px -14px rgba(229, 169, 26, 0.25)",
+    glowShadow: "0 18px 44px -16px rgba(229, 169, 26, 0.3)",
   },
   rose: {
     accent: "#e0526d",
     gradientIdle:
-      "linear-gradient(90deg, rgba(224, 82, 109, 0.14) 0%, rgba(224, 82, 109, 0.04) 55%, transparent 100%)",
+      "linear-gradient(90deg, rgba(224, 82, 109, 0.14) 0%, rgba(224, 82, 109, 0.05) 42%, transparent 82%)",
     gradientHover:
-      "linear-gradient(90deg, rgba(224, 82, 109, 0.32) 0%, rgba(224, 82, 109, 0.14) 48%, rgba(224, 82, 109, 0.03) 82%, transparent 100%)",
-    borderHover: "rgba(224, 82, 109, 0.45)",
+      "linear-gradient(90deg, rgba(224, 82, 109, 0.34) 0%, rgba(224, 82, 109, 0.16) 45%, rgba(224, 82, 109, 0.03) 76%, transparent 94%)",
+    lineIdle:
+      "linear-gradient(90deg, rgba(224, 82, 109, 0.35) 0%, rgba(224, 82, 109, 0.1) 52%, transparent 86%)",
+    lineHover:
+      "linear-gradient(90deg, rgba(224, 82, 109, 0.78) 0%, rgba(224, 82, 109, 0.28) 58%, transparent 92%)",
     badgeBorder: "rgba(224, 82, 109, 0.45)",
-    glowShadow: "0 12px 36px -14px rgba(224, 82, 109, 0.25)",
+    glowShadow: "0 18px 44px -16px rgba(224, 82, 109, 0.3)",
   },
 };
 
@@ -81,33 +94,53 @@ export function SectionBanner({
   const description = section.getDescription(year, category);
 
   return (
-    <section className="space-y-5">
-      {/* Banner Header */}
+    <section className="space-y-6">
+      {/* Open-Ended Banner Header with Pop-Out Hover */}
       <button
         type="button"
         onClick={onToggle}
-        className="group relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-sm border border-[var(--border-subtle)] border-l-[3px] bg-[var(--bg-elevated)]/65 px-5 py-6 text-left backdrop-blur-[1px] transition-all duration-300 sm:px-8 sm:py-7"
+        className="group relative flex w-full items-center justify-between gap-4 border-l-[3px] px-6 py-8 text-left transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.012] sm:px-9 sm:py-10"
         style={{
           borderLeftColor: palette.accent,
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.borderColor = palette.borderHover;
-          e.currentTarget.style.borderLeftColor = palette.accent;
           e.currentTarget.style.boxShadow = palette.glowShadow;
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.borderColor = "";
-          e.currentTarget.style.borderLeftColor = palette.accent;
           e.currentTarget.style.boxShadow = "";
         }}
       >
-        {/* Idle gradient layer */}
+        {/* Top fading border (open at right end) */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px transition-opacity duration-300 group-hover:opacity-0"
+          style={{ backgroundImage: palette.lineIdle }}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          style={{ backgroundImage: palette.lineHover }}
+        />
+
+        {/* Bottom fading border (open at right end) */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px transition-opacity duration-300 group-hover:opacity-0"
+          style={{ backgroundImage: palette.lineIdle }}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          style={{ backgroundImage: palette.lineHover }}
+        />
+
+        {/* Idle open-ended gradient wash */}
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 transition-opacity duration-300 group-hover:opacity-0"
           style={{ backgroundImage: palette.gradientIdle }}
         />
-        {/* Rich hover gradient layer (Image 4 style) */}
+        {/* Pop-out hover gradient wash */}
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
@@ -115,15 +148,15 @@ export function SectionBanner({
         />
 
         <div className="relative z-10 min-w-0 flex-1">
-          <div className="mb-3 flex items-center gap-2.5">
+          <div className="mb-3.5 flex items-center gap-3">
             <span
-              className="font-mono-label text-[11px] font-semibold tracking-[0.16em]"
+              className="font-mono-label text-[11px] font-semibold tracking-[0.18em]"
               style={{ color: palette.accent }}
             >
               {section.number}
             </span>
             <span
-              className="font-mono-label rounded-sm border px-2 py-0.5 text-[10px] tracking-[0.14em] uppercase"
+              className="font-mono-label rounded-[2px] border px-2 py-0.5 text-[10px] tracking-[0.14em] uppercase"
               style={{
                 color: palette.accent,
                 borderColor: palette.badgeBorder,
@@ -133,23 +166,23 @@ export function SectionBanner({
             </span>
           </div>
 
-          <h3 className="font-display-wide text-[1.55rem] leading-[1.1] font-extrabold tracking-tight text-[var(--text-primary)] transition-transform duration-300 group-hover:translate-x-2 sm:text-[2.1rem] md:text-[2.45rem]">
+          <h3 className="font-display-wide text-[1.75rem] leading-[1.08] font-extrabold tracking-[-0.02em] text-[var(--text-primary)] transition-transform duration-300 ease-out group-hover:translate-x-3 sm:text-[2.35rem] md:text-[2.75rem]">
             {title}
           </h3>
 
-          <p className="mt-2.5 text-xs text-[var(--text-secondary)] sm:text-[13px]">
+          <p className="mt-3 text-xs text-[var(--text-secondary)] sm:text-[13px]">
             {description}
           </p>
         </div>
 
         <span
-          className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform duration-300 group-hover:translate-x-1.5"
+          className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center transition-transform duration-300 ease-out group-hover:translate-x-2 sm:mr-2"
           style={{ color: palette.accent }}
         >
           {expanded ? (
-            <ArrowDown className="h-5 w-5" />
+            <ArrowDown className="h-6 w-6" strokeWidth={1.75} />
           ) : (
-            <ArrowRight className="h-5 w-5" />
+            <ArrowRight className="h-6 w-6" strokeWidth={1.75} />
           )}
         </span>
       </button>

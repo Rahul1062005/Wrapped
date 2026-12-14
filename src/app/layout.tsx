@@ -10,7 +10,7 @@ import "./globals.css";
 
 const serif = Playfair_Display({
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["500", "600", "700"],
   style: ["normal", "italic"],
   variable: "--font-serif",
 });

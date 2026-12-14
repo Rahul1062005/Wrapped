@@ -102,11 +102,11 @@ export function InteractiveDotGrid() {
       const { dotColor, accentHex } = parseColorVars();
       const [ar, ag, ab] = hexToRgb(accentHex);
 
-      const spacing = 24;
-      const offsetX = 12;
-      const offsetY = 12;
-      const glowRadius = pointerActive ? 165 : 135;
-      const maxAlpha = pointerActive ? 0.85 : 0.52;
+      const spacing = 36;
+      const offsetX = 18;
+      const offsetY = 18;
+      const glowRadius = pointerActive ? 148 : 118;
+      const maxAlpha = pointerActive ? 0.72 : 0.42;
 
       for (let x = offsetX; x < width; x += spacing) {
         for (let y = offsetY; y < height; y += spacing) {
@@ -115,13 +115,13 @@ export function InteractiveDotGrid() {
           const dist = Math.hypot(dx, dy);
 
           if (dist < glowRadius) {
-            const strength = Math.pow(1 - dist / glowRadius, 1.85);
-            const radius = 1.05 + strength * 1.45;
+            const strength = Math.pow(1 - dist / glowRadius, 1.9);
+            const radius = 1.15 + strength * 1.05;
 
             // Base dot underneath
             ctx.fillStyle = dotColor;
             ctx.beginPath();
-            ctx.arc(x, y, 1.05, 0, Math.PI * 2);
+            ctx.arc(x, y, 1.15, 0, Math.PI * 2);
             ctx.fill();
 
             // Accent glow dot
@@ -134,7 +134,7 @@ export function InteractiveDotGrid() {
           } else {
             ctx.fillStyle = dotColor;
             ctx.beginPath();
-            ctx.arc(x, y, 1.05, 0, Math.PI * 2);
+            ctx.arc(x, y, 1.15, 0, Math.PI * 2);
             ctx.fill();
           }
         }
