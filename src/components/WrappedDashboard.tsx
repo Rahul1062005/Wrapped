@@ -322,58 +322,60 @@ export function WrappedDashboard({
 
       {/* Active Category Header + Sections */}
       <main className="w-full px-5 pt-10 sm:px-10 sm:pt-12 lg:px-14">
-        {/* Category Centered Heading */}
-        <div className="text-center">
-          <p className="font-mono-label text-[10px] tracking-[0.26em] text-[var(--accent)] uppercase">
-            CATEGORY
-          </p>
-          <h2 className="font-editorial mt-2 inline-flex items-center gap-3 text-[2.15rem] font-bold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[2.65rem]">
-            <span>{activeCategoryMeta.label}</span>
-            <ArrowRight className="h-5 w-5 text-[var(--text-muted)]" />
-          </h2>
-          <p className="mt-2 text-xs text-[var(--text-secondary)] sm:text-[13px]">
-            {activeCategoryMeta.description}
-          </p>
-        </div>
+        <div className="mx-auto w-full max-w-[940px]">
+          {/* Category Centered Heading */}
+          <div className="text-center">
+            <p className="font-mono-label text-[10px] tracking-[0.26em] text-[var(--accent)] uppercase">
+              CATEGORY
+            </p>
+            <h2 className="font-editorial mt-2 inline-flex items-center gap-3 text-[2.15rem] font-bold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[2.55rem]">
+              <span>{activeCategoryMeta.label}</span>
+              <ArrowRight className="h-5 w-5 text-[var(--text-muted)]" />
+            </h2>
+            <p className="mt-2 text-xs text-[var(--text-secondary)] sm:text-[13px]">
+              {activeCategoryMeta.description}
+            </p>
+          </div>
 
-        {/* Expand All Control */}
-        <div className="mt-6 flex justify-end border-b border-[var(--border-subtle)] pb-4">
-          <button
-            type="button"
-            onClick={toggleAllSections}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-          >
-            {allExpanded ? "Collapse All" : "Expand All"}
-          </button>
-        </div>
+          {/* Expand All Control */}
+          <div className="mt-5 flex justify-end border-b border-[var(--border-subtle)] pb-4">
+            <button
+              type="button"
+              onClick={toggleAllSections}
+              className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            >
+              {allExpanded ? "Collapse All" : "Expand All"}
+            </button>
+          </div>
 
-        {/* Section List */}
-        <div className="mt-9 space-y-7">
-          {categorySections.map((sec) => {
-            const sectionItems = items.filter(
-              (item) =>
-                item.category === activeCategory && item.section === sec.key
-            );
-            return (
-              <SectionBanner
-                key={sec.key}
-                section={sec}
-                year={activeYear}
-                category={activeCategory}
-                items={sectionItems}
-                expanded={Boolean(expandedMap[sec.key])}
-                onToggle={() =>
-                  setExpandedMap((prev) => ({
-                    ...prev,
-                    [sec.key]: !prev[sec.key],
-                  }))
-                }
-                onAddClick={(clickedSection) =>
-                  setPhase2NoticeSection(clickedSection)
-                }
-              />
-            );
-          })}
+          {/* Section List */}
+          <div className="mt-8 space-y-6">
+            {categorySections.map((sec) => {
+              const sectionItems = items.filter(
+                (item) =>
+                  item.category === activeCategory && item.section === sec.key
+              );
+              return (
+                <SectionBanner
+                  key={sec.key}
+                  section={sec}
+                  year={activeYear}
+                  category={activeCategory}
+                  items={sectionItems}
+                  expanded={Boolean(expandedMap[sec.key])}
+                  onToggle={() =>
+                    setExpandedMap((prev) => ({
+                      ...prev,
+                      [sec.key]: !prev[sec.key],
+                    }))
+                  }
+                  onAddClick={(clickedSection) =>
+                    setPhase2NoticeSection(clickedSection)
+                  }
+                />
+              );
+            })}
+          </div>
         </div>
       </main>
 
