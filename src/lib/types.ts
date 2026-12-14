@@ -14,6 +14,15 @@ export type SectionKey =
   | "in-theatres"
   | "biggest-misses";
 
+export type MediaSource =
+  | "tmdb"
+  | "jikan"
+  | "rawg"
+  | "tvmaze"
+  | "itunes"
+  | "steam"
+  | "manual";
+
 export interface CastMember {
   name: string;
   role: string;
@@ -27,7 +36,7 @@ export interface WrappedItem {
   category: CategoryId;
   section: SectionKey;
   externalId: string;
-  source: "tmdb" | "jikan" | "rawg" | "manual";
+  source: MediaSource;
   title: string;
   releaseYear: string;
   language?: string;
@@ -40,7 +49,36 @@ export interface WrappedItem {
   cast: CastMember[];
   trailerYoutubeId?: string | null;
   trailerUrl?: string | null;
+  isRewatch?: boolean;
+  personalNote?: string;
   addedAt: string;
+}
+
+export interface MediaSearchResult {
+  externalId: string;
+  source: MediaSource;
+  title: string;
+  releaseYear: string;
+  posterUrl: string | null;
+  subtitle?: string;
+  genres?: string[];
+}
+
+export interface MediaDetailsPayload {
+  externalId: string;
+  source: MediaSource;
+  title: string;
+  releaseYear: string;
+  language?: string;
+  subgenre?: string;
+  creator?: string;
+  genres: string[];
+  synopsis: string;
+  posterUrl: string | null;
+  backdropUrl?: string | null;
+  cast: CastMember[];
+  trailerYoutubeId?: string | null;
+  trailerUrl?: string | null;
 }
 
 export interface UserPreferences {

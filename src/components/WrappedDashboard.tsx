@@ -4,8 +4,6 @@ import {
   Calendar,
   Plus,
   Settings,
-  Sparkles,
-  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -20,6 +18,7 @@ import type {
   UserPreferences,
   WrappedItem,
 } from "@/lib/types";
+import { AddTitleModal } from "./AddTitleModal";
 import { LongArrow } from "./LongArrow";
 import { SectionBanner } from "./SectionBanner";
 import { SettingsDrawer } from "./SettingsDrawer";
@@ -56,8 +55,17 @@ export function WrappedDashboard({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const [newYearInput, setNewYearInput] = useState("");
-  const [phase2NoticeSection, setPhase2NoticeSection] =
+  const [addModalSection, setAddModalSection] =
     useState<SectionMeta | null>(null);
+
+  // Sync optional ?category=... when navigating back from a detail page
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const catParam = params.get("category") as CategoryId | null;
+    if (catParam && user.preferences.visibleCategories.includes(catParam)) {
+      setActiveCategory(catParam);
+    }
+  }, [user.preferences.visibleCategories]);
 
   // Sync theme attributes to <html> whenever preferences change
   useEffect(() => {
@@ -404,7 +412,7 @@ export function WrappedDashboard({
                     }))
                   }
                   onAddClick={(clickedSection) =>
-                    setPhase2NoticeSection(clickedSection)
+                    setAddModalSection(clickedSection)
                   }
                 />
               );
@@ -436,63 +444,19 @@ export function WrappedDashboard({
         onLogout={handleLogout}
       />
 
-      {/* Phase 2 Placeholder Modal for + Tile */}
-      {phase2NoticeSection && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-black/65 backdrop-blur-xs"
-            onClick={() => setPhase2NoticeSection(null)}
-          />
-          <div className="relative z-10 w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-2 text-[var(--accent)]">
-                <Sparkles className="h-4 w-4" />
-                <span className="font-mono-label text-[10px] tracking-[0.2em] uppercase">
-                  NEXT UP · PHASE 2
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPhase2NoticeSection(null)}
-                className="rounded-lg p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <h3 className="font-display-wide mt-3 text-lg font-bold text-[var(--text-primary)]">
-              Add to {phase2NoticeSection.getTitle(activeYear)}
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
-              Your empty <span className="text-[var(--text-primary)]">+</span>{" "}
-              tile in{" "}
-              <span className="text-[var(--text-primary)]">
-                {activeCategoryMeta.label}
-              </span>{" "}
-              is ready! In{" "}
-              <span className="font-semibold text-[var(--accent)]">Phase 2</span>
-              , clicking this tile will open live API search (TMDB for Movies,
-              Series &amp; K-Dramas; Jikan/AniList for Anime; RAWG for Games) to
-              fetch posters, actor photos, synopses, and YouTube trailers
-              automatically.
-            </p>
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setPhase2NoticeSection(null)}
-                className="rounded-lg px-4 py-2 text-xs font-semibold"
-                style={{
-                  backgroundColor: "var(--accent)",
-                  color: "var(--accent-contrast)",
-                }}
-              >
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Add Title Search Modal */}
+      <AddTitleModal
+        open={Boolean(addModalSection)}
+        onClose={() => setAddModalSection(null)}
+        category={activeCategory}
+        section={addModalSection}
+        year={activeYear}
+        allowRewatches={!user.preferences.noRewatchesRule}
+        onItemAdded={(newItem) => {
+          setItems((prev) => [...prev, newItem]);
+          setExpandedMap((prev) => ({ ...prev, [newItem.section]: true }));
+        }}
+      />
     </div>
   );
 }

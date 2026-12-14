@@ -1,0 +1,891 @@
+import type {
+  CastMember,
+  CategoryId,
+  MediaDetailsPayload,
+  MediaSearchResult,
+  MediaSource,
+} from "./types";
+
+const TMDB_BASE = "https://api.themoviedb.org/3";
+const TMDB_POSTER = "https://image.tmdb.org/t/p/w500";
+const TMDB_BACKDROP = "https://image.tmdb.org/t/p/w1280";
+const TMDB_PROFILE = "https://image.tmdb.org/t/p/w185";
+
+export function extractYoutubeId(urlOrId?: string | null): string | null {
+  if (!urlOrId) return null;
+  const trimmed = urlOrId.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  try {
+    const u = new URL(trimmed);
+    if (u.hostname.includes("youtu.be")) {
+      const id = u.pathname.replace("/", "").slice(0, 11);
+      return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+    }
+    const v = u.searchParams.get("v");
+    if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+    const match = u.pathname.match(/\/(?:embed|shorts|v)\/([a-zA-Z0-9_-]{11})/);
+    if (match) return match[1];
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function stripHtml(html?: string | null): string {
+  if (!html) return "";
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const LANGUAGE_MAP: Record<string, string> = {
+  en: "English",
+  hi: "Hindi",
+  ko: "Korean",
+  ja: "Japanese",
+  ta: "Tamil",
+  te: "Telugu",
+  ml: "Malayalam",
+  es: "Spanish",
+  fr: "French",
+  de: "German",
+  zh: "Chinese",
+};
+
+function formatLang(code?: string, fallbackName?: string): string | undefined {
+  if (fallbackName) return fallbackName;
+  if (!code) return undefined;
+  return LANGUAGE_MAP[code.toLowerCase()] ?? code.toUpperCase();
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                   SEARCH                                   */
+/* -------------------------------------------------------------------------- */
+
+export async function searchMedia(
+  category: CategoryId,
+  query: string
+): Promise<MediaSearchResult[]> {
+  const q = query.trim();
+  if (!q) return [];
+
+  const tmdbKey = process.env.TMDB_API_KEY?.trim();
+  const rawgKey = process.env.RAWG_API_KEY?.trim();
+
+  if (category === "movies") {
+    if (tmdbKey) return searchTmdbMovies(q, tmdbKey);
+    return searchItunesMovies(q);
+  }
+
+  if (category === "series" || category === "kdramas") {
+    if (tmdbKey) return searchTmdbTv(q, tmdbKey, category === "kdramas");
+    return searchTvmaze(q, category === "kdramas");
+  }
+
+  if (category === "anime") {
+    return searchJikanAnime(q);
+  }
+
+  if (category === "games") {
+    if (rawgKey) return searchRawgGames(q, rawgKey);
+    return searchSteamGames(q);
+  }
+
+  return [];
+}
+
+async function searchTmdbMovies(
+  q: string,
+  apiKey: string
+): Promise<MediaSearchResult[]> {
+  const res = await fetch(
+    `${TMDB_BASE}/search/movie?api_key=${encodeURIComponent(
+      apiKey
+    )}&query=${encodeURIComponent(q)}&include_adult=false`,
+    { next: { revalidate: 300 } }
+  );
+  if (!res.ok) return searchItunesMovies(q);
+
+  const data = (await res.json()) as {
+    results?: Array<{
+      id: number;
+      title: string;
+      release_date?: string;
+      poster_path?: string | null;
+      original_language?: string;
+    }>;
+  };
+
+  return (data.results ?? []).slice(0, 12).map((m) => ({
+    externalId: String(m.id),
+    source: "tmdb",
+    title: m.title,
+    releaseYear: m.release_date?.slice(0, 4) || "—",
+    posterUrl: m.poster_path ? `${TMDB_POSTER}${m.poster_path}` : null,
+    subtitle: formatLang(m.original_language),
+  }));
+}
+
+async function searchItunesMovies(q: string): Promise<MediaSearchResult[]> {
+  const res = await fetch(
+    `https://itunes.apple.com/search?term=${encodeURIComponent(
+      q
+    )}&media=movie&limit=12`,
+    { next: { revalidate: 300 } }
+  );
+  if (!res.ok) return [];
+
+  const data = (await res.json()) as {
+    results?: Array<{
+      trackId: number;
+      trackName: string;
+      releaseDate?: string;
+      artworkUrl100?: string;
+      primaryGenreName?: string;
+      artistName?: string;
+    }>;
+  };
+
+  return (data.results ?? []).map((m) => ({
+    externalId: String(m.trackId),
+    source: "itunes",
+    title: m.trackName,
+    releaseYear: m.releaseDate?.slice(0, 4) || "—",
+    posterUrl: m.artworkUrl100
+      ? m.artworkUrl100.replace("100x100bb", "600x900bb")
+      : null,
+    subtitle: [m.primaryGenreName, m.artistName].filter(Boolean).join(" · "),
+    genres: m.primaryGenreName ? [m.primaryGenreName] : [],
+  }));
+}
+
+async function searchTmdbTv(
+  q: string,
+  apiKey: string,
+  koreanOnly: boolean
+): Promise<MediaSearchResult[]> {
+  const res = await fetch(
+    `${TMDB_BASE}/search/tv?api_key=${encodeURIComponent(
+      apiKey
+    )}&query=${encodeURIComponent(q)}&include_adult=false`,
+    { next: { revalidate: 300 } }
+  );
+  if (!res.ok) return searchTvmaze(q, koreanOnly);
+
+  const data = (await res.json()) as {
+    results?: Array<{
+      id: number;
+      name: string;
+      first_air_date?: string;
+      poster_path?: string | null;
+      original_language?: string;
+      origin_country?: string[];
+    }>;
+  };
+
+  let items = data.results ?? [];
+  if (koreanOnly) {
+    const korean = items.filter(
+      (s) =>
+        s.original_language === "ko" || (s.origin_country ?? []).includes("KR")
+    );
+    if (korean.length > 0) items = korean;
+  }
+
+  return items.slice(0, 12).map((s) => ({
+    externalId: String(s.id),
+    source: "tmdb",
+    title: s.name,
+    releaseYear: s.first_air_date?.slice(0, 4) || "—",
+    posterUrl: s.poster_path ? `${TMDB_POSTER}${s.poster_path}` : null,
+    subtitle: formatLang(s.original_language),
+  }));
+}
+
+async function searchTvmaze(
+  q: string,
+  koreanOnly: boolean
+): Promise<MediaSearchResult[]> {
+  const res = await fetch(
+    `https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`,
+    { next: { revalidate: 300 } }
+  );
+  if (!res.ok) return [];
+
+  const data = (await res.json()) as Array<{
+    show: {
+      id: number;
+      name: string;
+      premiered?: string | null;
+      language?: string | null;
+      genres?: string[];
+      image?: { medium?: string; original?: string } | null;
+      network?: { country?: { code?: string } } | null;
+      webChannel?: { country?: { code?: string } } | null;
+    };
+  }>;
+
+  let shows = data.map((d) => d.show);
+  if (koreanOnly) {
+    const korean = shows.filter(
+      (s) =>
+        s.language === "Korean" ||
+        s.network?.country?.code === "KR" ||
+        s.webChannel?.country?.code === "KR"
+    );
+    if (korean.length > 0) shows = korean;
+  }
+
+  return shows.slice(0, 12).map((s) => ({
+    externalId: String(s.id),
+    source: "tvmaze",
+    title: s.name,
+    releaseYear: s.premiered?.slice(0, 4) || "—",
+    posterUrl: s.image?.original || s.image?.medium || null,
+    subtitle: [s.language, s.genres?.[0]].filter(Boolean).join(" · "),
+    genres: s.genres ?? [],
+  }));
+}
+
+async function searchJikanAnime(q: string): Promise<MediaSearchResult[]> {
+  const res = await fetch(
+    `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(q)}&limit=12`,
+    { next: { revalidate: 300 } }
+  );
+  if (!res.ok) return [];
+
+  const data = (await res.json()) as {
+    data?: Array<{
+      mal_id: number;
+      title: string;
+      title_english?: string | null;
+      year?: number | null;
+      aired?: { prop?: { from?: { year?: number | null } } };
+      type?: string | null;
+      images?: { jpg?: { large_image_url?: string; image_url?: string } };
+      genres?: Array<{ name: string }>;
+    }>;
+  };
+
+  return (data.data ?? []).map((a) => ({
+    externalId: String(a.mal_id),
+    source: "jikan",
+    title: a.title_english || a.title,
+    releaseYear: String(
+      a.year || a.aired?.prop?.from?.year || "—"
+    ),
+    posterUrl:
+      a.images?.jpg?.large_image_url || a.images?.jpg?.image_url || null,
+    subtitle: [a.type, a.genres?.[0]?.name].filter(Boolean).join(" · "),
+    genres: (a.genres ?? []).map((g) => g.name),
+  }));
+}
+
+async function searchRawgGames(
+  q: string,
+  apiKey: string
+): Promise<MediaSearchResult[]> {
+  const res = await fetch(
+    `https://api.rawg.io/api/games?key=${encodeURIComponent(
+      apiKey
+    )}&search=${encodeURIComponent(q)}&page_size=12`,
+    { next: { revalidate: 300 } }
+  );
+  if (!res.ok) return searchSteamGames(q);
+
+  const data = (await res.json()) as {
+    results?: Array<{
+      id: number;
+      name: string;
+      released?: string | null;
+      background_image?: string | null;
+      genres?: Array<{ name: string }>;
+    }>;
+  };
+
+  return (data.results ?? []).map((g) => ({
+    externalId: String(g.id),
+    source: "rawg",
+    title: g.name,
+    releaseYear: g.released?.slice(0, 4) || "—",
+    posterUrl: g.background_image || null,
+    subtitle: g.genres?.[0]?.name || "Game",
+    genres: (g.genres ?? []).map((x) => x.name),
+  }));
+}
+
+async function searchSteamGames(q: string): Promise<MediaSearchResult[]> {
+  const res = await fetch(
+    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(
+      q
+    )}&l=english&cc=US`,
+    { next: { revalidate: 300 } }
+  );
+  if (!res.ok) return [];
+
+  const data = (await res.json()) as {
+    items?: Array<{
+      id: number;
+      name: string;
+      tiny_image?: string;
+    }>;
+  };
+
+  return (data.items ?? []).slice(0, 12).map((g) => ({
+    externalId: String(g.id),
+    source: "steam",
+    title: g.name,
+    releaseYear: "—",
+    posterUrl: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.id}/library_600x900_2x.jpg`,
+    subtitle: "PC / Steam",
+  }));
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                FULL DETAILS                                */
+/* -------------------------------------------------------------------------- */
+
+export async function fetchMediaDetails(
+  category: CategoryId,
+  source: MediaSource,
+  externalId: string
+): Promise<MediaDetailsPayload | null> {
+  const tmdbKey = process.env.TMDB_API_KEY?.trim();
+  const rawgKey = process.env.RAWG_API_KEY?.trim();
+
+  if (source === "tmdb" && tmdbKey) {
+    return category === "movies"
+      ? fetchTmdbMovieDetails(externalId, tmdbKey)
+      : fetchTmdbTvDetails(externalId, tmdbKey);
+  }
+
+  if (source === "itunes") {
+    return fetchItunesMovieDetails(externalId);
+  }
+
+  if (source === "tvmaze") {
+    return fetchTvmazeDetails(externalId);
+  }
+
+  if (source === "jikan") {
+    return fetchJikanDetails(externalId);
+  }
+
+  if (source === "rawg" && rawgKey) {
+    return fetchRawgDetails(externalId, rawgKey);
+  }
+
+  if (source === "steam") {
+    return fetchSteamDetails(externalId);
+  }
+
+  return null;
+}
+
+async function fetchTmdbMovieDetails(
+  id: string,
+  apiKey: string
+): Promise<MediaDetailsPayload | null> {
+  const res = await fetch(
+    `${TMDB_BASE}/movie/${encodeURIComponent(
+      id
+    )}?api_key=${encodeURIComponent(apiKey)}&append_to_response=credits,videos`
+  );
+  if (!res.ok) return null;
+
+  const m = (await res.json()) as {
+    id: number;
+    title: string;
+    release_date?: string;
+    overview?: string;
+    poster_path?: string | null;
+    backdrop_path?: string | null;
+    original_language?: string;
+    spoken_languages?: Array<{ english_name?: string }>;
+    genres?: Array<{ name: string }>;
+    credits?: {
+      cast?: Array<{
+        name: string;
+        character?: string;
+        profile_path?: string | null;
+      }>;
+      crew?: Array<{
+        name: string;
+        job?: string;
+        profile_path?: string | null;
+      }>;
+    };
+    videos?: {
+      results?: Array<{
+        key: string;
+        site: string;
+        type: string;
+        official?: boolean;
+      }>;
+    };
+  };
+
+  const director = m.credits?.crew?.find((c) => c.job === "Director");
+  const cast: CastMember[] = (m.credits?.cast ?? [])
+    .slice(0, 6)
+    .map((c, idx) => ({
+      name: c.name,
+      role: c.character || (idx === 0 ? "Lead" : "Cast"),
+      imageUrl: c.profile_path ? `${TMDB_PROFILE}${c.profile_path}` : null,
+    }));
+
+  if (director && !cast.some((c) => c.name === director.name)) {
+    cast.push({
+      name: director.name,
+      role: "Director",
+      imageUrl: director.profile_path
+        ? `${TMDB_PROFILE}${director.profile_path}`
+        : null,
+    });
+  }
+
+  const trailer =
+    m.videos?.results?.find(
+      (v) => v.site === "YouTube" && v.type === "Trailer" && v.official
+    ) ??
+    m.videos?.results?.find(
+      (v) => v.site === "YouTube" && v.type === "Trailer"
+    ) ??
+    m.videos?.results?.find((v) => v.site === "YouTube");
+
+  const genres = (m.genres ?? []).map((g) => g.name);
+
+  return {
+    externalId: String(m.id),
+    source: "tmdb",
+    title: m.title,
+    releaseYear: m.release_date?.slice(0, 4) || "—",
+    language: formatLang(
+      m.original_language,
+      m.spoken_languages?.[0]?.english_name
+    ),
+    subgenre: genres.slice(0, 2).join(" "),
+    creator: director?.name,
+    genres,
+    synopsis: m.overview || "No synopsis available.",
+    posterUrl: m.poster_path ? `${TMDB_POSTER}${m.poster_path}` : null,
+    backdropUrl: m.backdrop_path ? `${TMDB_BACKDROP}${m.backdrop_path}` : null,
+    cast,
+    trailerYoutubeId: trailer?.key ?? null,
+    trailerUrl: trailer?.key
+      ? `https://www.youtube.com/watch?v=${trailer.key}`
+      : null,
+  };
+}
+
+async function fetchTmdbTvDetails(
+  id: string,
+  apiKey: string
+): Promise<MediaDetailsPayload | null> {
+  const res = await fetch(
+    `${TMDB_BASE}/tv/${encodeURIComponent(id)}?api_key=${encodeURIComponent(
+      apiKey
+    )}&append_to_response=credits,videos`
+  );
+  if (!res.ok) return null;
+
+  const s = (await res.json()) as {
+    id: number;
+    name: string;
+    first_air_date?: string;
+    overview?: string;
+    poster_path?: string | null;
+    backdrop_path?: string | null;
+    original_language?: string;
+    spoken_languages?: Array<{ english_name?: string }>;
+    genres?: Array<{ name: string }>;
+    created_by?: Array<{ name: string; profile_path?: string | null }>;
+    credits?: {
+      cast?: Array<{
+        name: string;
+        character?: string;
+        profile_path?: string | null;
+      }>;
+    };
+    videos?: {
+      results?: Array<{
+        key: string;
+        site: string;
+        type: string;
+        official?: boolean;
+      }>;
+    };
+  };
+
+  const creator = s.created_by?.[0];
+  const cast: CastMember[] = (s.credits?.cast ?? [])
+    .slice(0, 6)
+    .map((c, idx) => ({
+      name: c.name,
+      role: c.character || (idx === 0 ? "Lead" : "Cast"),
+      imageUrl: c.profile_path ? `${TMDB_PROFILE}${c.profile_path}` : null,
+    }));
+
+  if (creator && !cast.some((c) => c.name === creator.name)) {
+    cast.push({
+      name: creator.name,
+      role: "Creator",
+      imageUrl: creator.profile_path
+        ? `${TMDB_PROFILE}${creator.profile_path}`
+        : null,
+    });
+  }
+
+  const trailer =
+    s.videos?.results?.find(
+      (v) => v.site === "YouTube" && v.type === "Trailer" && v.official
+    ) ??
+    s.videos?.results?.find(
+      (v) => v.site === "YouTube" && v.type === "Trailer"
+    ) ??
+    s.videos?.results?.find((v) => v.site === "YouTube");
+
+  const genres = (s.genres ?? []).map((g) => g.name);
+
+  return {
+    externalId: String(s.id),
+    source: "tmdb",
+    title: s.name,
+    releaseYear: s.first_air_date?.slice(0, 4) || "—",
+    language: formatLang(
+      s.original_language,
+      s.spoken_languages?.[0]?.english_name
+    ),
+    subgenre: genres.slice(0, 2).join(" "),
+    creator: creator?.name,
+    genres,
+    synopsis: s.overview || "No synopsis available.",
+    posterUrl: s.poster_path ? `${TMDB_POSTER}${s.poster_path}` : null,
+    backdropUrl: s.backdrop_path ? `${TMDB_BACKDROP}${s.backdrop_path}` : null,
+    cast,
+    trailerYoutubeId: trailer?.key ?? null,
+    trailerUrl: trailer?.key
+      ? `https://www.youtube.com/watch?v=${trailer.key}`
+      : null,
+  };
+}
+
+async function fetchItunesMovieDetails(
+  id: string
+): Promise<MediaDetailsPayload | null> {
+  const res = await fetch(
+    `https://itunes.apple.com/lookup?id=${encodeURIComponent(id)}`
+  );
+  if (!res.ok) return null;
+
+  const data = (await res.json()) as {
+    results?: Array<{
+      trackId: number;
+      trackName: string;
+      releaseDate?: string;
+      artworkUrl100?: string;
+      primaryGenreName?: string;
+      artistName?: string;
+      longDescription?: string;
+      shortDescription?: string;
+    }>;
+  };
+
+  const m = data.results?.[0];
+  if (!m) return null;
+
+  const genres = m.primaryGenreName ? [m.primaryGenreName] : [];
+
+  return {
+    externalId: String(m.trackId),
+    source: "itunes",
+    title: m.trackName,
+    releaseYear: m.releaseDate?.slice(0, 4) || "—",
+    creator: m.artistName,
+    genres,
+    subgenre: genres[0],
+    synopsis:
+      m.longDescription || m.shortDescription || "No synopsis available.",
+    posterUrl: m.artworkUrl100
+      ? m.artworkUrl100.replace("100x100bb", "600x900bb")
+      : null,
+    cast: m.artistName ? [{ name: m.artistName, role: "Director" }] : [],
+    trailerYoutubeId: null,
+    trailerUrl: null,
+  };
+}
+
+async function fetchTvmazeDetails(
+  id: string
+): Promise<MediaDetailsPayload | null> {
+  const res = await fetch(
+    `https://api.tvmaze.com/shows/${encodeURIComponent(id)}?embed=cast`
+  );
+  if (!res.ok) return null;
+
+  const s = (await res.json()) as {
+    id: number;
+    name: string;
+    premiered?: string | null;
+    language?: string | null;
+    genres?: string[];
+    summary?: string | null;
+    image?: { medium?: string; original?: string } | null;
+    network?: { name?: string } | null;
+    webChannel?: { name?: string } | null;
+    _embedded?: {
+      cast?: Array<{
+        person: {
+          name: string;
+          image?: { medium?: string; original?: string } | null;
+        };
+        character?: { name?: string } | null;
+      }>;
+    };
+  };
+
+  const cast: CastMember[] = (s._embedded?.cast ?? [])
+    .slice(0, 6)
+    .map((entry) => ({
+      name: entry.person.name,
+      role: entry.character?.name || "Cast",
+      imageUrl: entry.person.image?.medium || entry.person.image?.original || null,
+    }));
+
+  const genres = s.genres ?? [];
+  const creator = s.network?.name || s.webChannel?.name || undefined;
+
+  return {
+    externalId: String(s.id),
+    source: "tvmaze",
+    title: s.name,
+    releaseYear: s.premiered?.slice(0, 4) || "—",
+    language: s.language || undefined,
+    subgenre: genres.slice(0, 2).join(" "),
+    creator,
+    genres,
+    synopsis: stripHtml(s.summary) || "No synopsis available.",
+    posterUrl: s.image?.original || s.image?.medium || null,
+    cast,
+    trailerYoutubeId: null,
+    trailerUrl: null,
+  };
+}
+
+async function fetchJikanDetails(
+  id: string
+): Promise<MediaDetailsPayload | null> {
+  const [fullRes, charRes] = await Promise.all([
+    fetch(`https://api.jikan.moe/v4/anime/${encodeURIComponent(id)}/full`),
+    fetch(
+      `https://api.jikan.moe/v4/anime/${encodeURIComponent(id)}/characters`
+    ),
+  ]);
+
+  if (!fullRes.ok) return null;
+
+  const fullJson = (await fullRes.json()) as {
+    data?: {
+      mal_id: number;
+      title: string;
+      title_english?: string | null;
+      year?: number | null;
+      aired?: { prop?: { from?: { year?: number | null } } };
+      synopsis?: string | null;
+      images?: { jpg?: { large_image_url?: string; image_url?: string } };
+      genres?: Array<{ name: string }>;
+      studios?: Array<{ name: string }>;
+      trailer?: {
+        youtube_id?: string | null;
+        url?: string | null;
+        embed_url?: string | null;
+      };
+    };
+  };
+
+  const a = fullJson.data;
+  if (!a) return null;
+
+  const cast: CastMember[] = [];
+  if (charRes.ok) {
+    const charJson = (await charRes.json()) as {
+      data?: Array<{
+        role: string;
+        character: {
+          name: string;
+          images?: { jpg?: { image_url?: string } };
+        };
+        voice_actors?: Array<{
+          language: string;
+          person: {
+            name: string;
+            images?: { jpg?: { image_url?: string } };
+          };
+        }>;
+      }>;
+    };
+
+    for (const entry of (charJson.data ?? []).slice(0, 6)) {
+      const jpVa =
+        entry.voice_actors?.find((v) => v.language === "Japanese") ??
+        entry.voice_actors?.[0];
+      cast.push({
+        name: jpVa?.person.name || entry.character.name,
+        role: jpVa
+          ? `Voice · ${entry.character.name}`
+          : entry.role || "Character",
+        imageUrl:
+          jpVa?.person.images?.jpg?.image_url ||
+          entry.character.images?.jpg?.image_url ||
+          null,
+      });
+    }
+  }
+
+  const studio = a.studios?.[0]?.name;
+  if (studio && cast.length < 6) {
+    cast.push({ name: studio, role: "Studio" });
+  }
+
+  const youtubeId =
+    a.trailer?.youtube_id ||
+    extractYoutubeId(a.trailer?.url) ||
+    extractYoutubeId(a.trailer?.embed_url);
+
+  const genres = (a.genres ?? []).map((g) => g.name);
+
+  return {
+    externalId: String(a.mal_id),
+    source: "jikan",
+    title: a.title_english || a.title,
+    releaseYear: String(
+      a.year || a.aired?.prop?.from?.year || "—"
+    ),
+    language: "Japanese",
+    subgenre: genres.slice(0, 2).join(" "),
+    creator: studio,
+    genres,
+    synopsis: a.synopsis || "No synopsis available.",
+    posterUrl:
+      a.images?.jpg?.large_image_url || a.images?.jpg?.image_url || null,
+    cast,
+    trailerYoutubeId: youtubeId,
+    trailerUrl: youtubeId
+      ? `https://www.youtube.com/watch?v=${youtubeId}`
+      : a.trailer?.url ?? null,
+  };
+}
+
+async function fetchRawgDetails(
+  id: string,
+  apiKey: string
+): Promise<MediaDetailsPayload | null> {
+  const res = await fetch(
+    `https://api.rawg.io/api/games/${encodeURIComponent(
+      id
+    )}?key=${encodeURIComponent(apiKey)}`
+  );
+  if (!res.ok) return null;
+
+  const g = (await res.json()) as {
+    id: number;
+    name: string;
+    released?: string | null;
+    description_raw?: string;
+    background_image?: string | null;
+    background_image_additional?: string | null;
+    genres?: Array<{ name: string }>;
+    developers?: Array<{ name: string }>;
+    publishers?: Array<{ name: string }>;
+  };
+
+  const genres = (g.genres ?? []).map((x) => x.name);
+  const dev = g.developers?.[0]?.name;
+  const pub = g.publishers?.[0]?.name;
+  const cast: CastMember[] = [];
+  if (dev) cast.push({ name: dev, role: "Developer" });
+  if (pub && pub !== dev) cast.push({ name: pub, role: "Publisher" });
+
+  return {
+    externalId: String(g.id),
+    source: "rawg",
+    title: g.name,
+    releaseYear: g.released?.slice(0, 4) || "—",
+    subgenre: genres.slice(0, 2).join(" "),
+    creator: dev || pub,
+    genres,
+    synopsis: g.description_raw || "No description available.",
+    posterUrl: g.background_image || null,
+    backdropUrl: g.background_image_additional || g.background_image || null,
+    cast,
+    trailerYoutubeId: null,
+    trailerUrl: null,
+  };
+}
+
+async function fetchSteamDetails(
+  id: string
+): Promise<MediaDetailsPayload | null> {
+  const res = await fetch(
+    `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(
+      id
+    )}&l=english`
+  );
+  if (!res.ok) return null;
+
+  const json = (await res.json()) as Record<
+    string,
+    {
+      success: boolean;
+      data?: {
+        steam_appid: number;
+        name: string;
+        short_description?: string;
+        detailed_description?: string;
+        header_image?: string;
+        release_date?: { date?: string };
+        developers?: string[];
+        publishers?: string[];
+        genres?: Array<{ description: string }>;
+        movies?: Array<{ mp4?: { max?: string } }>;
+      };
+    }
+  >;
+
+  const entry = json[id];
+  if (!entry?.success || !entry.data) return null;
+
+  const g = entry.data;
+  const yearMatch = g.release_date?.date?.match(/\b(19|20)\d{2}\b/);
+  const genres = (g.genres ?? []).map((x) => x.description);
+  const dev = g.developers?.[0];
+  const pub = g.publishers?.[0];
+  const cast: CastMember[] = [];
+  if (dev) cast.push({ name: dev, role: "Developer" });
+  if (pub && pub !== dev) cast.push({ name: pub, role: "Publisher" });
+
+  return {
+    externalId: String(g.steam_appid),
+    source: "steam",
+    title: g.name,
+    releaseYear: yearMatch ? yearMatch[0] : "—",
+    subgenre: genres.slice(0, 2).join(" "),
+    creator: dev || pub,
+    genres,
+    synopsis:
+      g.short_description ||
+      stripHtml(g.detailed_description) ||
+      "No description available.",
+    posterUrl: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.steam_appid}/library_600x900_2x.jpg`,
+    backdropUrl: g.header_image || null,
+    cast,
+    trailerYoutubeId: null,
+    trailerUrl: null,
+  };
+}

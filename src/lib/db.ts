@@ -2,7 +2,13 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_PREFERENCES } from "./catalog";
-import type { SafeUser, UserPreferences, WrappedItem } from "./types";
+import type {
+  CategoryId,
+  SafeUser,
+  SectionKey,
+  UserPreferences,
+  WrappedItem,
+} from "./types";
 
 interface StoredUser extends SafeUser {
   passwordHash: string;
@@ -157,4 +163,98 @@ export async function getUserItemsForYear(
 ): Promise<WrappedItem[]> {
   const db = await ensureDb();
   return db.items.filter((item) => item.userId === userId && item.year === year);
+}
+
+export async function addItemForUser(
+  userId: string,
+  input: Omit<WrappedItem, "id" | "userId" | "addedAt">
+): Promise<WrappedItem> {
+  return mutateDb((db) => {
+    const item: WrappedItem = {
+      ...input,
+      id: crypto.randomUUID(),
+      userId,
+      addedAt: new Date().toISOString(),
+    };
+    db.items.push(item);
+    return item;
+  });
+}
+
+export async function getItemByIdForUser(
+  userId: string,
+  itemId: string
+): Promise<WrappedItem | null> {
+  const db = await ensureDb();
+  return (
+    db.items.find((item) => item.id === itemId && item.userId === userId) ??
+    null
+  );
+}
+
+export async function getRelatedItemsForSection(
+  userId: string,
+  year: number,
+  category: CategoryId,
+  section: SectionKey,
+  excludeId: string
+): Promise<WrappedItem[]> {
+  const db = await ensureDb();
+  return db.items.filter(
+    (item) =>
+      item.userId === userId &&
+      item.year === year &&
+      item.category === category &&
+      item.section === section &&
+      item.id !== excludeId
+  );
+}
+
+export async function updateItemForUser(
+  userId: string,
+  itemId: string,
+  updates: Partial<
+    Pick<
+      WrappedItem,
+      "trailerYoutubeId" | "trailerUrl" | "personalNote" | "isRewatch" | "section"
+    >
+  >
+): Promise<WrappedItem | null> {
+  return mutateDb((db) => {
+    const item = db.items.find(
+      (i) => i.id === itemId && i.userId === userId
+    );
+    if (!item) return null;
+
+    if (updates.trailerYoutubeId !== undefined) {
+      item.trailerYoutubeId = updates.trailerYoutubeId;
+    }
+    if (updates.trailerUrl !== undefined) {
+      item.trailerUrl = updates.trailerUrl;
+    }
+    if (updates.personalNote !== undefined) {
+      item.personalNote = updates.personalNote;
+    }
+    if (updates.isRewatch !== undefined) {
+      item.isRewatch = updates.isRewatch;
+    }
+    if (updates.section !== undefined) {
+      item.section = updates.section;
+    }
+    return item;
+  });
+}
+
+export async function deleteItemForUser(
+  userId: string,
+  itemId: string
+): Promise<boolean> {
+  return mutateDb((db) => {
+    const index = db.items.findIndex(
+      (i) => i.id === itemId && i.userId === userId
+    );
+    if (index === -1) return false;
+    db.items.splice(index, 1);
+    return true;
+  });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import type { SectionMeta } from "@/lib/catalog";
 import type { CategoryId, WrappedItem } from "@/lib/types";
 import { LongArrow } from "./LongArrow";
@@ -189,8 +190,12 @@ export function SectionBanner({
       {expanded && (
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5">
           {items.map((item) => (
-            <div key={item.id} className="group flex flex-col">
-              <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+            <Link
+              key={item.id}
+              href={`/title/${item.id}`}
+              className="group flex flex-col"
+            >
+              <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] transition group-hover:border-[var(--accent)]">
                 {item.posterUrl ? (
                   <img
                     src={item.posterUrl}
@@ -202,15 +207,20 @@ export function SectionBanner({
                     {item.title}
                   </div>
                 )}
+                {item.isRewatch && (
+                  <span className="font-mono-label absolute top-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] tracking-[0.12em] text-white uppercase backdrop-blur-xs">
+                    {category === "games" ? "Replay" : "Rewatch"}
+                  </span>
+                )}
               </div>
-              <p className="mt-2 truncate text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
+              <p className="mt-2 truncate text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)] sm:text-sm">
                 {item.title}
               </p>
               <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
                 {item.releaseYear}
                 {item.genres[0] ? ` · ${item.genres[0]}` : ""}
               </p>
-            </div>
+            </Link>
           ))}
 
           {/* Empty Plus Tile */}
