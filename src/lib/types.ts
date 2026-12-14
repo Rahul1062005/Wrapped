@@ -1,0 +1,63 @@
+export type ThemePalette =
+  | "warm-umber"
+  | "velvet-burgundy"
+  | "forest-pine"
+  | "charcoal-plum";
+
+export type AppearanceMode = "dark" | "light";
+
+export type CategoryId = "movies" | "series" | "kdramas" | "anime" | "games";
+
+export type SectionKey =
+  | "best-of-year"
+  | "best-watched"
+  | "in-theatres"
+  | "biggest-misses";
+
+export interface CastMember {
+  name: string;
+  role: string;
+  imageUrl?: string | null;
+}
+
+export interface WrappedItem {
+  id: string;
+  userId: string;
+  year: number;
+  category: CategoryId;
+  section: SectionKey;
+  externalId: string;
+  source: "tmdb" | "jikan" | "rawg" | "manual";
+  title: string;
+  releaseYear: string;
+  language?: string;
+  subgenre?: string;
+  creator?: string;
+  genres: string[];
+  synopsis: string;
+  posterUrl: string | null;
+  backdropUrl?: string | null;
+  cast: CastMember[];
+  trailerYoutubeId?: string | null;
+  trailerUrl?: string | null;
+  addedAt: string;
+}
+
+export interface UserPreferences {
+  appearance: AppearanceMode;
+  palette: ThemePalette;
+  visibleCategories: CategoryId[];
+  visibleSections: SectionKey[];
+  noRewatchesRule: boolean;
+}
+
+export interface SafeUser {
+  id: string;
+  displayName: string;
+  identifier: string; // email or phone
+  identifierType: "email" | "phone";
+  years: number[];
+  activeYear: number;
+  preferences: UserPreferences;
+  createdAt: string;
+}

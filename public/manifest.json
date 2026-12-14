@@ -1,0 +1,18 @@
+{
+  "name": "Wrapped — Personal Media Archive",
+  "short_name": "Wrapped",
+  "description": "Your personal year-in-review archive across Movies, Series, K-Dramas, Anime, and Games.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#141210",
+  "theme_color": "#e07a4b",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
