@@ -1,13 +1,47 @@
 "use client";
 
-import { Eye, EyeOff, Film, Gamepad2, Sparkles, Tv } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import type { SafeUser } from "@/lib/types";
-import { DotMatrix } from "./DotMatrix";
 
 interface AuthScreenProps {
   onSuccess: (user: SafeUser) => void;
 }
+
+const SHOWCASE_POSTERS = [
+  {
+    title: "CINEMA",
+    accent: "#e07a4b",
+    bg: "linear-gradient(155deg, #2b1610 0%, #150d0b 55%, #0c0a09 100%)",
+    motif: "circle",
+    rotate: "-6deg",
+    translate: "translate-y-4",
+  },
+  {
+    title: "K-DRAMA",
+    accent: "#e0526d",
+    bg: "linear-gradient(155deg, #2b111a 0%, #160c11 55%, #0c090b 100%)",
+    motif: "arch",
+    rotate: "-2deg",
+    translate: "-translate-y-4",
+  },
+  {
+    title: "ANIME",
+    accent: "#38a3e0",
+    bg: "linear-gradient(155deg, #0e2230 0%, #0b151e 55%, #090b0f 100%)",
+    motif: "horizon",
+    rotate: "3deg",
+    translate: "translate-y-6",
+  },
+  {
+    title: "GAMES",
+    accent: "#28c281",
+    bg: "linear-gradient(155deg, #0d251b 0%, #0a1712 55%, #080c0a 100%)",
+    motif: "diamond",
+    rotate: "7deg",
+    translate: "-translate-y-2",
+  },
+];
 
 export function AuthScreen({ onSuccess }: AuthScreenProps) {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -53,222 +87,285 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between px-5 py-8 sm:px-8 md:px-12">
-      {/* Top minimal archive header */}
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between border-b border-[var(--border-subtle)] pb-4">
-        <div className="font-mono-label flex items-center gap-2 text-[11px] tracking-[0.22em] text-[var(--text-secondary)] uppercase">
-          <span
-            className="inline-block h-2 w-2 rounded-full"
-            style={{ backgroundColor: "var(--accent)" }}
-          />
-          WRAPPED · PERSONAL ARCHIVE
+    <div className="grid min-h-screen w-full lg:grid-cols-12">
+      {/* Left Side: Open, stylish atmospheric poster stage */}
+      <div className="relative flex min-h-[210px] flex-col justify-between overflow-hidden border-b border-[var(--border-subtle)] bg-[#0b0a09] p-6 sm:p-10 lg:col-span-7 lg:min-h-screen lg:border-r lg:border-b-0">
+        {/* Ambient multi-hue cinema glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(circle at 22% 30%, rgba(224,122,75,0.22), transparent 45%), radial-gradient(circle at 75% 25%, rgba(56,163,224,0.16), transparent 42%), radial-gradient(circle at 55% 80%, rgba(224,82,109,0.16), transparent 48%)",
+          }}
+        />
+
+        {/* Subtle cinema grain lines */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-20"
+          style={{
+            backgroundImage:
+              "repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 4px)",
+          }}
+        />
+
+        {/* Minimal corner brand mark */}
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-white/15 bg-black/50 font-editorial text-base italic"
+              style={{ color: "var(--accent)" }}
+            >
+              W
+            </span>
+            <span className="font-mono-label text-[11px] tracking-[0.26em] text-white/75 uppercase">
+              WRAPPED
+            </span>
+          </div>
+          <span className="font-mono-label text-[10px] tracking-[0.22em] text-white/40 uppercase">
+            ARCHIVE EDITION
+          </span>
         </div>
-        <span className="font-mono-label hidden text-[11px] tracking-[0.18em] text-[var(--text-muted)] uppercase sm:inline">
-          YEAR-IN-REVIEW EDITION
-        </span>
-      </header>
 
-      {/* Main content */}
-      <main className="relative mx-auto my-auto grid w-full max-w-6xl items-center gap-10 py-10 lg:grid-cols-12 lg:gap-12">
-        {/* Left editorial pitch */}
-        <div className="relative lg:col-span-7">
-          <DotMatrix className="absolute -top-6 right-4 hidden lg:grid" />
-
-          <p className="font-mono-label mb-4 text-[11px] tracking-[0.24em] text-[var(--accent)] uppercase">
-            CURATE YOUR YEAR
-          </p>
-
-          <h1 className="font-editorial text-4xl leading-[1.06] tracking-tight text-[var(--text-primary)] sm:text-6xl lg:text-[4.25rem]">
-            Every Year Deserves
-            <br />
-            Its Own{" "}
-            <span className="italic" style={{ color: "var(--accent)" }}>
-              Wrapped
-            </span>
-          </h1>
-
-          <p className="mt-5 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-            Track your first-time watches and playthroughs across{" "}
-            <span className="text-[var(--text-primary)]">
-              Movies, Series, K-Dramas, Anime, and Games
-            </span>
-            . Build a personal, year-by-year archive tailored completely to you.
-          </p>
-
-          <div className="mt-8 grid max-w-lg grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              { icon: Film, label: "Movies" },
-              { icon: Tv, label: "Series & K-Drama" },
-              { icon: Sparkles, label: "Anime" },
-              { icon: Gamepad2, label: "Games" },
-            ].map(({ icon: Icon, label }) => (
+        {/* Center stylized floating poster wall (desktop & tablet visual stage) */}
+        <div
+          aria-hidden="true"
+          className="relative z-10 my-auto hidden items-center justify-center py-10 sm:flex"
+        >
+          <div className="grid grid-cols-4 gap-4 lg:gap-5">
+            {SHOWCASE_POSTERS.map((poster) => (
               <div
-                key={label}
-                className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-3 py-2.5 text-xs text-[var(--text-secondary)]"
+                key={poster.title}
+                className={`relative aspect-[2/3] w-28 overflow-hidden rounded-xl border border-white/15 shadow-2xl transition-transform duration-700 hover:scale-105 lg:w-36 xl:w-40 ${poster.translate}`}
+                style={{
+                  background: poster.bg,
+                  transform: `rotate(${poster.rotate})`,
+                }}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-                <span className="truncate">{label}</span>
+                {/* Abstract editorial artwork inside each poster */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  {poster.motif === "circle" && (
+                    <div
+                      className="h-20 w-20 rounded-full border opacity-60 blur-[0.5px]"
+                      style={{
+                        borderColor: poster.accent,
+                        background: `radial-gradient(circle, ${poster.accent}55, transparent 70%)`,
+                      }}
+                    />
+                  )}
+                  {poster.motif === "arch" && (
+                    <div
+                      className="h-28 w-16 rounded-t-full border opacity-65"
+                      style={{
+                        borderColor: poster.accent,
+                        background: `linear-gradient(180deg, ${poster.accent}44, transparent)`,
+                      }}
+                    />
+                  )}
+                  {poster.motif === "horizon" && (
+                    <div className="flex flex-col items-center gap-2">
+                      <div
+                        className="h-14 w-14 rounded-full opacity-75"
+                        style={{
+                          background: `linear-gradient(180deg, ${poster.accent}, transparent)`,
+                        }}
+                      />
+                      <div
+                        className="h-px w-20 opacity-50"
+                        style={{ backgroundColor: poster.accent }}
+                      />
+                    </div>
+                  )}
+                  {poster.motif === "diamond" && (
+                    <div
+                      className="h-16 w-16 rotate-45 border opacity-65"
+                      style={{
+                        borderColor: poster.accent,
+                        background: `linear-gradient(135deg, ${poster.accent}44, transparent)`,
+                      }}
+                    />
+                  )}
+                </div>
+
+                {/* Poster subtle bottom framing */}
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-3">
+                  <div
+                    className="mb-1 h-[2px] w-6"
+                    style={{ backgroundColor: poster.accent }}
+                  />
+                  <span className="font-mono-label text-[9px] tracking-[0.22em] text-white/75 uppercase">
+                    {poster.title}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Right auth card */}
-        <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/95 p-6 shadow-2xl backdrop-blur sm:p-8">
-            {/* Mode Switcher */}
-            <div className="mb-6 grid grid-cols-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("login");
-                  setError(null);
-                }}
-                className={`rounded-md py-2 text-xs font-semibold tracking-wide transition ${
-                  mode === "login"
-                    ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("signup");
-                  setError(null);
-                }}
-                className={`rounded-md py-2 text-xs font-semibold tracking-wide transition ${
-                  mode === "signup"
-                    ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                Create Account
-              </button>
-            </div>
+        {/* Bottom minimal atmospheric caption */}
+        <div className="relative z-10 flex items-end justify-between gap-4">
+          <p className="font-editorial text-xl leading-snug text-white/85 sm:text-2xl">
+            Your stories, seasons &amp; worlds —{" "}
+            <span className="italic" style={{ color: "var(--accent)" }}>
+              curated by year.
+            </span>
+          </p>
+        </div>
+      </div>
 
-            <div className="mb-5">
-              <h2 className="font-display-wide text-lg font-bold tracking-tight text-[var(--text-primary)]">
-                {mode === "signup" ? "Start Your Archive" : "Welcome Back"}
-              </h2>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                {mode === "signup"
-                  ? "Sign up with your email or phone number — no OTP required."
-                  : "Sign in with your email or phone number to open your Wrapped."}
-              </p>
-            </div>
+      {/* Right Side: Focused Sign In / Sign Up Dialog Panel */}
+      <div className="flex items-center justify-center bg-[var(--bg-primary)]/90 px-5 py-10 backdrop-blur-md sm:px-10 lg:col-span-5">
+        <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/95 p-6 shadow-2xl sm:p-8">
+          {/* Mode Switcher */}
+          <div className="mb-6 grid grid-cols-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError(null);
+              }}
+              className={`rounded-md py-2 text-xs font-semibold tracking-wide transition ${
+                mode === "login"
+                  ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signup");
+                setError(null);
+              }}
+              className={`rounded-md py-2 text-xs font-semibold tracking-wide transition ${
+                mode === "signup"
+                  ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === "signup" && (
-                <div>
-                  <label
-                    htmlFor="displayName"
-                    className="font-mono-label mb-1.5 block text-[11px] tracking-[0.16em] text-[var(--text-secondary)] uppercase"
-                  >
-                    What should we call you?
-                  </label>
-                  <input
-                    id="displayName"
-                    type="text"
-                    required
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="e.g. Rahul"
-                    autoComplete="name"
-                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
-                  />
-                </div>
-              )}
+          <div className="mb-6">
+            <p className="font-mono-label text-[10px] tracking-[0.22em] text-[var(--accent)] uppercase">
+              {mode === "signup" ? "NEW ARCHIVE" : "WELCOME BACK"}
+            </p>
+            <h1 className="font-display-wide mt-1.5 text-xl font-bold tracking-tight text-[var(--text-primary)]">
+              {mode === "signup" ? "Create Your Wrapped" : "Sign in to Wrapped"}
+            </h1>
+            <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+              {mode === "signup"
+                ? "Use your email or phone number and password — no OTP needed."
+                : "Enter your email or phone number and password to continue."}
+            </p>
+          </div>
 
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === "signup" && (
               <div>
                 <label
-                  htmlFor="identifier"
+                  htmlFor="displayName"
                   className="font-mono-label mb-1.5 block text-[11px] tracking-[0.16em] text-[var(--text-secondary)] uppercase"
                 >
-                  Email or Phone Number
+                  What should we call you?
                 </label>
                 <input
-                  id="identifier"
+                  id="displayName"
                   type="text"
                   required
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="you@example.com or +91 98765 43210"
-                  autoComplete="username"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="e.g. Rahul"
+                  autoComplete="name"
                   className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
+            )}
 
-              <div>
-                <label
-                  htmlFor="password"
-                  className="font-mono-label mb-1.5 block text-[11px] tracking-[0.16em] text-[var(--text-secondary)] uppercase"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 6 characters"
-                    autoComplete={
-                      mode === "signup" ? "new-password" : "current-password"
-                    }
-                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] py-2.5 pr-10 pl-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-lg px-4 py-3 text-sm font-semibold transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
-                style={{
-                  backgroundColor: "var(--accent)",
-                  color: "var(--accent-contrast)",
-                }}
+            <div>
+              <label
+                htmlFor="identifier"
+                className="font-mono-label mb-1.5 block text-[11px] tracking-[0.16em] text-[var(--text-secondary)] uppercase"
               >
-                {loading
-                  ? mode === "signup"
-                    ? "Creating your archive..."
-                    : "Signing in..."
-                  : mode === "signup"
-                  ? "Create My Wrapped"
-                  : "Enter My Wrapped"}
-              </button>
-            </form>
-          </div>
-        </div>
-      </main>
+                Email or Phone Number
+              </label>
+              <input
+                id="identifier"
+                type="text"
+                required
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="you@example.com or +91 98765 43210"
+                autoComplete="username"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
 
-      {/* Footer */}
-      <footer className="mx-auto flex w-full max-w-6xl items-center justify-between border-t border-[var(--border-subtle)] pt-4 text-[11px] text-[var(--text-muted)]">
-        <span>Wrapped · Personal Media Archive</span>
-        <span>Phase 1 · Accounts &amp; Custom Themes</span>
-      </footer>
+            <div>
+              <label
+                htmlFor="password"
+                className="font-mono-label mb-1.5 block text-[11px] tracking-[0.16em] text-[var(--text-secondary)] uppercase"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  autoComplete={
+                    mode === "signup" ? "new-password" : "current-password"
+                  }
+                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] py-2.5 pr-10 pl-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="mt-1 w-full rounded-lg px-4 py-3 text-sm font-semibold transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--accent)",
+                color: "var(--accent-contrast)",
+              }}
+            >
+              {loading
+                ? mode === "signup"
+                  ? "Creating your archive..."
+                  : "Signing in..."
+                : mode === "signup"
+                ? "Create My Wrapped"
+                : "Enter My Wrapped"}
+            </button>
+          </form>
+        </div>
+      </div>
     </div>
   );
 }

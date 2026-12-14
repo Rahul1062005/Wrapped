@@ -1,22 +1,23 @@
 import type { Metadata, Viewport } from "next";
 import {
-  Instrument_Serif,
   JetBrains_Mono,
+  Playfair_Display,
   Plus_Jakarta_Sans,
   Unbounded,
 } from "next/font/google";
+import { InteractiveDotGrid } from "@/components/InteractiveDotGrid";
 import "./globals.css";
 
-const serif = Instrument_Serif({
+const serif = Playfair_Display({
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["600", "700"],
   style: ["normal", "italic"],
   variable: "--font-serif",
 });
 
 const display = Unbounded({
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["600", "700", "800", "900"],
   variable: "--font-display",
 });
 
@@ -68,8 +69,9 @@ export default function RootLayout({
       className={`${serif.variable} ${display.variable} ${sans.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
-      <body className="dot-grid-bg min-h-screen antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
-        {children}
+      <body className="min-h-screen antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
+        <InteractiveDotGrid />
+        <div className="relative z-10">{children}</div>
       </body>
     </html>
   );

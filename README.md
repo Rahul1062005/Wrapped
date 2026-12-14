@@ -7,12 +7,12 @@ A personal, multi-user **Year-in-Review Media Archive** across **Movies, Series,
 ## Phased Development Roadmap
 
 - **Phase 1 — Foundation, Auth, Themes & Dashboard Shell** *(Completed)*
-  - Editorial UI & dot-grid aesthetic with Dark Mode & Day (Light) Mode
+  - Editorial UI & interactive cursor-following dot-grid background with Dark Mode & Light Mode
   - 4 curated background color palettes (`Warm Umber`, `Velvet Burgundy`, `Forest Pine`, `Charcoal Plum`)
-  - Email or Phone + Password authentication (no OTP) with personalized display name (*"What should we call you?"*) and persistent 30-day sessions
+  - Split-screen login & sign-up experience with Email or Phone + Password (no OTP), personalized display name (*"What should we call you?"*), and persistent 30-day sessions
   - Year-wise archive switcher (create & switch between any Wrapped year)
-  - 5 media categories (`Movies`, `Series`, `K-Dramas`, `Anime`, `Games`) with colored accordion sections and empty `+` Add Tiles
-  - Settings drawer to toggle which categories and sections appear on the main screen, plus the *No Rewatches or Replays* rule
+  - 5 media categories (`Movies`, `Series`, `K-Dramas`, `Anime`, `Games`) with colored accordion sections, luminous hover animations, and empty `+` Add Tiles
+  - Settings drawer to toggle which categories and sections appear on the main screen, plus an **Include Rewatches & Replays** toggle
   - Mobile-first layout & PWA manifest
 
 - **Phase 2 — Live Media APIs, `+` Search Modal & Full Title Detail Page** *(Up Next)*

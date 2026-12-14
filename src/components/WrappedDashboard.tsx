@@ -21,7 +21,6 @@ import type {
   UserPreferences,
   WrappedItem,
 } from "@/lib/types";
-import { DotMatrix } from "./DotMatrix";
 import { SectionBanner } from "./SectionBanner";
 import { SettingsDrawer } from "./SettingsDrawer";
 
@@ -266,30 +265,27 @@ export function WrappedDashboard({
       </header>
 
       {/* Hero Section */}
-      <section className="relative mx-auto w-full max-w-6xl px-4 pt-6 pb-8 sm:px-8 sm:pt-8 sm:pb-10">
-        <div className="border-t border-[var(--border-subtle)] pt-8 sm:pt-12">
-          <div className="relative flex items-start justify-between gap-6">
-            <div className="max-w-3xl">
-              <h1 className="font-editorial text-[2.35rem] leading-[1.05] tracking-tight text-[var(--text-primary)] sm:text-6xl lg:text-[4.35rem]">
-                Hi, I&apos;m {user.displayName} — Welcome to My{" "}
-                <span className="italic" style={{ color: "var(--accent)" }}>
-                  {activeYear} Wrapped
-                </span>
-              </h1>
-              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)] sm:mt-5 sm:text-base">
-                A personal year in review across {enabledCategorySummary}—built
-                to capture standout {activeYear} releases, older discoveries,
-                and the biggest misses of the year.
-              </p>
-            </div>
-
-            <DotMatrix className="hidden shrink-0 pt-2 md:grid" />
+      <section className="relative mx-auto w-full max-w-6xl px-4 pt-5 pb-9 sm:px-8 sm:pt-7 sm:pb-12">
+        <div className="border-t border-[var(--border-subtle)] pt-8 sm:pt-11">
+          <div className="max-w-4xl">
+            <h1 className="font-editorial text-[2.15rem] leading-[1.08] font-bold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[3.1rem] lg:text-[3.6rem]">
+              Hi, I&apos;m {user.displayName} — Welcome to My
+              <br />
+              <span className="italic" style={{ color: "var(--accent)" }}>
+                {activeYear} Wrapped
+              </span>
+            </h1>
+            <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-[var(--text-secondary)] sm:mt-5 sm:text-[15px]">
+              A personal year in review across {enabledCategorySummary}—built to
+              capture standout {activeYear} releases, older discoveries, and the
+              biggest misses of the year.
+            </p>
           </div>
         </div>
       </section>
 
       {/* Sticky Category Tabs Bar */}
-      <nav className="sticky top-0 z-20 border-y border-[var(--border-subtle)] bg-[var(--bg-primary)]/90 backdrop-blur-md">
+      <nav className="sticky top-0 z-20 border-y border-[var(--border-subtle)] bg-[var(--bg-primary)]/80 backdrop-blur-md">
         <div className="no-scrollbar mx-auto flex w-full max-w-6xl items-center gap-6 overflow-x-auto px-4 sm:gap-8 sm:px-8">
           {visibleCategories.map((cat) => {
             const count = items.filter((i) => i.category === cat.id).length;
@@ -328,11 +324,11 @@ export function WrappedDashboard({
           <p className="font-mono-label text-[10px] tracking-[0.26em] text-[var(--accent)] uppercase">
             CATEGORY
           </p>
-          <h2 className="font-editorial mt-2 inline-flex items-center gap-3 text-4xl tracking-tight text-[var(--text-primary)] sm:text-5xl">
+          <h2 className="font-editorial mt-2 inline-flex items-center gap-3 text-[2.15rem] font-bold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[2.65rem]">
             <span>{activeCategoryMeta.label}</span>
-            <ArrowRight className="h-6 w-6 text-[var(--text-muted)]" />
+            <ArrowRight className="h-5 w-5 text-[var(--text-muted)]" />
           </h2>
-          <p className="mt-2.5 text-xs text-[var(--text-secondary)] sm:text-sm">
+          <p className="mt-2 text-xs text-[var(--text-secondary)] sm:text-[13px]">
             {activeCategoryMeta.description}
           </p>
         </div>

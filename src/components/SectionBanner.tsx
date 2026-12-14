@@ -18,33 +18,52 @@ const COLOR_STYLES: Record<
   SectionMeta["color"],
   {
     accent: string;
-    gradient: string;
+    gradientIdle: string;
+    gradientHover: string;
+    borderHover: string;
     badgeBorder: string;
+    glowShadow: string;
   }
 > = {
   blue: {
     accent: "#38a3e0",
-    gradient:
+    gradientIdle:
       "linear-gradient(90deg, rgba(56, 163, 224, 0.14) 0%, rgba(56, 163, 224, 0.04) 55%, transparent 100%)",
+    gradientHover:
+      "linear-gradient(90deg, rgba(56, 163, 224, 0.34) 0%, rgba(56, 163, 224, 0.15) 48%, rgba(56, 163, 224, 0.03) 82%, transparent 100%)",
+    borderHover: "rgba(56, 163, 224, 0.45)",
     badgeBorder: "rgba(56, 163, 224, 0.45)",
+    glowShadow: "0 12px 36px -14px rgba(56, 163, 224, 0.28)",
   },
   emerald: {
     accent: "#28c281",
-    gradient:
+    gradientIdle:
       "linear-gradient(90deg, rgba(40, 194, 129, 0.14) 0%, rgba(40, 194, 129, 0.04) 55%, transparent 100%)",
+    gradientHover:
+      "linear-gradient(90deg, rgba(40, 194, 129, 0.32) 0%, rgba(40, 194, 129, 0.14) 48%, rgba(40, 194, 129, 0.03) 82%, transparent 100%)",
+    borderHover: "rgba(40, 194, 129, 0.45)",
     badgeBorder: "rgba(40, 194, 129, 0.45)",
+    glowShadow: "0 12px 36px -14px rgba(40, 194, 129, 0.25)",
   },
   amber: {
     accent: "#e5a91a",
-    gradient:
+    gradientIdle:
       "linear-gradient(90deg, rgba(229, 169, 26, 0.14) 0%, rgba(229, 169, 26, 0.04) 55%, transparent 100%)",
+    gradientHover:
+      "linear-gradient(90deg, rgba(229, 169, 26, 0.32) 0%, rgba(229, 169, 26, 0.14) 48%, rgba(229, 169, 26, 0.03) 82%, transparent 100%)",
+    borderHover: "rgba(229, 169, 26, 0.45)",
     badgeBorder: "rgba(229, 169, 26, 0.45)",
+    glowShadow: "0 12px 36px -14px rgba(229, 169, 26, 0.25)",
   },
   rose: {
     accent: "#e0526d",
-    gradient:
+    gradientIdle:
       "linear-gradient(90deg, rgba(224, 82, 109, 0.14) 0%, rgba(224, 82, 109, 0.04) 55%, transparent 100%)",
+    gradientHover:
+      "linear-gradient(90deg, rgba(224, 82, 109, 0.32) 0%, rgba(224, 82, 109, 0.14) 48%, rgba(224, 82, 109, 0.03) 82%, transparent 100%)",
+    borderHover: "rgba(224, 82, 109, 0.45)",
     badgeBorder: "rgba(224, 82, 109, 0.45)",
+    glowShadow: "0 12px 36px -14px rgba(224, 82, 109, 0.25)",
   },
 };
 
@@ -67,15 +86,36 @@ export function SectionBanner({
       <button
         type="button"
         onClick={onToggle}
-        className="group relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-sm border border-[var(--border-subtle)] border-l-[3px] px-5 py-6 text-left transition hover:border-[var(--border-strong)] sm:px-7 sm:py-7"
+        className="group relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-sm border border-[var(--border-subtle)] border-l-[3px] bg-[var(--bg-elevated)]/65 px-5 py-6 text-left backdrop-blur-[1px] transition-all duration-300 sm:px-8 sm:py-7"
         style={{
           borderLeftColor: palette.accent,
-          backgroundImage: palette.gradient,
-          backgroundColor: "var(--bg-elevated)",
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.borderColor = palette.borderHover;
+          e.currentTarget.style.borderLeftColor = palette.accent;
+          e.currentTarget.style.boxShadow = palette.glowShadow;
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.borderColor = "";
+          e.currentTarget.style.borderLeftColor = palette.accent;
+          e.currentTarget.style.boxShadow = "";
         }}
       >
-        <div className="min-w-0 flex-1">
-          <div className="mb-2.5 flex items-center gap-2.5">
+        {/* Idle gradient layer */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300 group-hover:opacity-0"
+          style={{ backgroundImage: palette.gradientIdle }}
+        />
+        {/* Rich hover gradient layer (Image 4 style) */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          style={{ backgroundImage: palette.gradientHover }}
+        />
+
+        <div className="relative z-10 min-w-0 flex-1">
+          <div className="mb-3 flex items-center gap-2.5">
             <span
               className="font-mono-label text-[11px] font-semibold tracking-[0.16em]"
               style={{ color: palette.accent }}
@@ -83,7 +123,7 @@ export function SectionBanner({
               {section.number}
             </span>
             <span
-              className="font-mono-label rounded border px-2 py-0.5 text-[10px] tracking-[0.14em] uppercase"
+              className="font-mono-label rounded-sm border px-2 py-0.5 text-[10px] tracking-[0.14em] uppercase"
               style={{
                 color: palette.accent,
                 borderColor: palette.badgeBorder,
@@ -93,17 +133,17 @@ export function SectionBanner({
             </span>
           </div>
 
-          <h3 className="font-display-wide text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl md:text-[1.7rem]">
+          <h3 className="font-display-wide text-[1.55rem] leading-[1.1] font-extrabold tracking-tight text-[var(--text-primary)] transition-transform duration-300 group-hover:translate-x-2 sm:text-[2.1rem] md:text-[2.45rem]">
             {title}
           </h3>
 
-          <p className="mt-1.5 text-xs text-[var(--text-secondary)] sm:text-sm">
+          <p className="mt-2.5 text-xs text-[var(--text-secondary)] sm:text-[13px]">
             {description}
           </p>
         </div>
 
         <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition group-hover:translate-x-0.5"
+          className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform duration-300 group-hover:translate-x-1.5"
           style={{ color: palette.accent }}
         >
           {expanded ? (
@@ -148,7 +188,7 @@ export function SectionBanner({
             onClick={() => onAddClick(section)}
             className="group flex flex-col text-left focus:outline-none"
           >
-            <div className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)]/45 p-4 transition group-hover:border-[var(--accent)] group-hover:bg-[var(--accent-soft)]">
+            <div className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)]/55 p-4 backdrop-blur-[1px] transition group-hover:border-[var(--accent)] group-hover:bg-[var(--accent-soft)]">
               <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-primary)] text-[var(--text-secondary)] transition group-hover:scale-105 group-hover:border-[var(--accent)] group-hover:text-[var(--accent)]">
                 <Plus className="h-5 w-5" />
               </span>

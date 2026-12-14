@@ -6,6 +6,7 @@ import {
   Clapperboard,
   LogOut,
   Moon,
+  Repeat,
   Sun,
   X,
 } from "lucide-react";
@@ -175,7 +176,7 @@ export function SettingsDrawer({
               {(
                 [
                   { id: "dark", label: "Dark Mode", icon: Moon },
-                  { id: "light", label: "Day Mode", icon: Sun },
+                  { id: "light", label: "Light Mode", icon: Sun },
                 ] as { id: AppearanceMode; label: string; icon: typeof Moon }[]
               ).map(({ id, label, icon: Icon }) => {
                 const active = preferences.appearance === id;
@@ -349,40 +350,64 @@ export function SettingsDrawer({
             </p>
           </div>
 
-          {/* Strict Rule Card */}
-          <button
-            type="button"
-            onClick={() =>
-              void onUpdateUser({
-                preferences: {
-                  noRewatchesRule: !preferences.noRewatchesRule,
-                },
-              })
-            }
-            className="w-full rounded-lg border border-[var(--border-subtle)] border-l-2 bg-[var(--bg-elevated)] p-3.5 text-left transition hover:border-[var(--border-strong)]"
-            style={{
-              borderLeftColor: preferences.noRewatchesRule
-                ? "var(--accent)"
-                : "var(--border-strong)",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Ban className="h-3.5 w-3.5 text-[var(--accent)]" />
-                <span className="font-mono-label text-[10px] font-semibold tracking-[0.14em] text-[var(--accent)] uppercase">
-                  STRICT RULE · NO REWATCHES OR REPLAYS
+          {/* Rewatches & Replays Rule */}
+          <div>
+            <p className="font-mono-label mb-2 text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
+              ARCHIVE RULES
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                void onUpdateUser({
+                  preferences: {
+                    noRewatchesRule: !preferences.noRewatchesRule,
+                  },
+                })
+              }
+              className="w-full rounded-lg border border-[var(--border-subtle)] border-l-2 bg-[var(--bg-elevated)] p-3.5 text-left transition hover:border-[var(--border-strong)]"
+              style={{
+                borderLeftColor: "var(--accent)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  {preferences.noRewatchesRule ? (
+                    <Ban className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  ) : (
+                    <Repeat className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  )}
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Include Rewatches &amp; Replays
+                  </span>
+                </div>
+                <span
+                  className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition ${
+                    !preferences.noRewatchesRule
+                      ? ""
+                      : "bg-[var(--border-strong)]"
+                  }`}
+                  style={
+                    !preferences.noRewatchesRule
+                      ? { backgroundColor: "var(--accent)" }
+                      : undefined
+                  }
+                >
+                  <span
+                    className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      !preferences.noRewatchesRule
+                        ? "translate-x-4"
+                        : "translate-x-0"
+                    }`}
+                  />
                 </span>
               </div>
-              <span className="font-mono-label text-[10px] text-[var(--text-muted)]">
-                {preferences.noRewatchesRule ? "ON" : "OFF"}
-              </span>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-              {preferences.noRewatchesRule
-                ? `Rewatched movies, rewatched shows, and replayed games do not appear here. Every entry listed was experienced for the first time in ${activeYear}.`
-                : "Rule relaxed — you can include rewatches and replays alongside first-time picks."}
-            </p>
-          </button>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {preferences.noRewatchesRule
+                  ? `Strict first-time rule is active — rewatched movies, series, anime, and replayed games are excluded from your ${activeYear} Wrapped.`
+                  : `Enabled — rewatched movies, series, K-Dramas, anime, and replayed games are allowed in your ${activeYear} Wrapped.`}
+              </p>
+            </button>
+          </div>
 
           {/* How sections are listed */}
           <div>

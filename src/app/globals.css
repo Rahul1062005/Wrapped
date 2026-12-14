@@ -147,12 +147,6 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-.dot-grid-bg {
-  background-color: var(--bg-primary);
-  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
 .font-editorial {
   font-family: var(--font-serif), Georgia, serif;
 }
