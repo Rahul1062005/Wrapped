@@ -147,6 +147,14 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
 .font-editorial {
   font-family: var(--font-serif), Georgia, serif;
 }
