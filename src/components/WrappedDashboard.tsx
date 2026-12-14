@@ -322,7 +322,7 @@ export function WrappedDashboard({
 
       {/* Active Category Header + Sections */}
       <main className="w-full px-5 pt-10 sm:px-10 sm:pt-12 lg:px-14">
-        <div className="mx-auto w-full max-w-[920px]">
+        <div className="mx-auto w-full max-w-[990px]">
           {/* Category Centered Heading */}
           <div className="text-center">
             <p className="font-mono-label text-[10px] tracking-[0.26em] text-[var(--accent)] uppercase">
