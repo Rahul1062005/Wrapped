@@ -103,8 +103,8 @@ export function InteractiveDotGrid() {
       const spacing = 36;
       const offsetX = 18;
       const offsetY = 18;
-      const glowRadius = pointerActive ? 215 : 145;
-      const maxAlpha = pointerActive ? 1 : 0.78;
+      const glowRadius = pointerActive ? 155 : 130;
+      const maxAlpha = pointerActive ? 0.92 : 0.68;
 
       for (let x = offsetX; x < width; x += spacing) {
         for (let y = offsetY; y < height; y += spacing) {
@@ -113,18 +113,8 @@ export function InteractiveDotGrid() {
           const dist = Math.hypot(dx, dy);
 
           if (dist < glowRadius) {
-            const strength = Math.pow(1 - dist / glowRadius, 1.15);
-            const radius = 1.2 + strength * 5.2;
-
-            // Soft luminous glow halo around dots near the cursor
-            if (strength > 0.12) {
-              ctx.fillStyle = `rgba(${ar}, ${ag}, ${ab}, ${(
-                strength * 0.36
-              ).toFixed(3)})`;
-              ctx.beginPath();
-              ctx.arc(x, y, radius + 7, 0, Math.PI * 2);
-              ctx.fill();
-            }
+            const strength = Math.pow(1 - dist / glowRadius, 1.55);
+            const radius = 1.15 + strength * 1.65;
 
             // Base dot underneath
             ctx.fillStyle = dotColor;
@@ -132,9 +122,9 @@ export function InteractiveDotGrid() {
             ctx.arc(x, y, 1.15, 0, Math.PI * 2);
             ctx.fill();
 
-            // Bright enlarged accent dot
+            // Crisp enlarged accent dot
             ctx.fillStyle = `rgba(${ar}, ${ag}, ${ab}, ${(
-              Math.min(1, strength * maxAlpha * 1.15)
+              strength * maxAlpha
             ).toFixed(3)})`;
             ctx.beginPath();
             ctx.arc(x, y, radius, 0, Math.PI * 2);
