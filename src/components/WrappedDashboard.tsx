@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowRight,
   Calendar,
   Plus,
   Settings,
@@ -21,6 +20,7 @@ import type {
   UserPreferences,
   WrappedItem,
 } from "@/lib/types";
+import { LongArrow } from "./LongArrow";
 import { SectionBanner } from "./SectionBanner";
 import { SettingsDrawer } from "./SettingsDrawer";
 
@@ -351,9 +351,10 @@ export function WrappedDashboard({
                 <span className="font-editorial text-[2.35rem] font-bold tracking-[-0.015em] text-[var(--text-primary)] transition-colors duration-300 group-hover:text-[var(--accent)] sm:text-[2.85rem]">
                   {activeCategoryMeta.label}
                 </span>
-                <ArrowRight
-                  className="h-7 w-7 text-[var(--text-muted)] transition-all duration-300 group-hover:translate-x-1.5 group-hover:text-[var(--accent)]"
-                  strokeWidth={1.9}
+                <LongArrow
+                  direction="right"
+                  className="h-5 w-9 text-[var(--text-muted)] transition-all duration-300 group-hover:translate-x-2 group-hover:text-[var(--accent)]"
+                  strokeWidth={1.85}
                 />
                 <span
                   aria-hidden="true"
