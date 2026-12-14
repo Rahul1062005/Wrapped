@@ -351,7 +351,10 @@ export function WrappedDashboard({
                 <span className="font-editorial text-[2.35rem] font-bold tracking-[-0.015em] text-[var(--text-primary)] transition-colors duration-300 group-hover:text-[var(--accent)] sm:text-[2.85rem]">
                   {activeCategoryMeta.label}
                 </span>
-                <ArrowRight className="h-6 w-6 text-[var(--text-muted)] transition-all duration-300 group-hover:translate-x-1.5 group-hover:text-[var(--accent)]" />
+                <ArrowRight
+                  className="h-7 w-7 text-[var(--text-muted)] transition-all duration-300 group-hover:translate-x-1.5 group-hover:text-[var(--accent)]"
+                  strokeWidth={1.9}
+                />
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] origin-left scale-x-0 transition-transform duration-300 ease-out group-hover:scale-x-100"

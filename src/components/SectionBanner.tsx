@@ -173,13 +173,13 @@ export function SectionBanner({
         </div>
 
         <span
-          className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center transition-transform duration-300 ease-out group-hover:translate-x-2.5 sm:mr-2"
+          className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center transition-transform duration-300 ease-out group-hover:translate-x-2.5 sm:mr-2"
           style={{ color: palette.accent }}
         >
           {expanded ? (
-            <ArrowDown className="h-7 w-7" strokeWidth={2} />
+            <ArrowDown className="h-8 w-8" strokeWidth={2} />
           ) : (
-            <ArrowRight className="h-7 w-7" strokeWidth={2} />
+            <ArrowRight className="h-8 w-8" strokeWidth={2} />
           )}
         </span>
       </button>
