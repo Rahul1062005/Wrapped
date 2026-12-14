@@ -174,7 +174,7 @@ export function WrappedDashboard({
     <div className="min-h-screen pb-20">
       {/* Top Bar */}
       <header className="flex w-full items-center justify-between gap-3 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-14">
-        <div className="font-mono-label truncate text-[10px] tracking-[0.22em] text-[var(--text-secondary)] uppercase sm:text-[11px]">
+        <div className="font-mono-label truncate text-[11px] tracking-[0.22em] text-[var(--text-secondary)] uppercase sm:text-xs">
           {user.displayName.toUpperCase()} · {activeYear} ARCHIVE
         </div>
 
@@ -267,8 +267,8 @@ export function WrappedDashboard({
       {/* Hero Section */}
       <section className="relative w-full px-5 pt-5 pb-10 sm:px-10 sm:pt-7 sm:pb-12 lg:px-14">
         <div className="border-t border-[var(--border-subtle)] pt-9 sm:pt-12">
-          <div className="max-w-4xl">
-            <h1 className="font-editorial text-[2.25rem] leading-[1.06] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[3.25rem] lg:text-[3.75rem]">
+          <div className="max-w-5xl">
+            <h1 className="font-editorial text-[2.45rem] leading-[1.06] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[3.55rem] lg:text-[4.1rem]">
               Hi, I&apos;m {user.displayName} — Welcome to My
               <br />
               <span
@@ -278,7 +278,7 @@ export function WrappedDashboard({
                 {activeYear} Wrapped
               </span>
             </h1>
-            <p className="mt-4 max-w-xl text-[13px] leading-[1.65] text-[var(--text-secondary)] sm:mt-5 sm:text-[14.5px]">
+            <p className="mt-4 max-w-2xl text-sm leading-[1.65] text-[var(--text-secondary)] sm:mt-5 sm:text-[16px]">
               A personal year in review across {enabledCategorySummary}—built to
               capture standout {activeYear} releases, older discoveries, and the
               biggest misses of the year.
@@ -288,7 +288,7 @@ export function WrappedDashboard({
       </section>
 
       {/* Sticky Category Tabs Bar */}
-      <nav className="sticky top-0 z-20 border-y border-[var(--border-subtle)] bg-[var(--bg-primary)]/80 backdrop-blur-md">
+      <nav className="sticky top-0 z-30 border-y border-[var(--border-subtle)] bg-[var(--bg-primary)]/90 backdrop-blur-md">
         <div className="no-scrollbar flex w-full items-center gap-6 overflow-x-auto px-5 sm:gap-8 sm:px-10 lg:px-14">
           {visibleCategories.map((cat) => {
             const count = items.filter((i) => i.category === cat.id).length;
@@ -298,14 +298,14 @@ export function WrappedDashboard({
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategory(cat.id)}
-                className={`relative shrink-0 py-3.5 text-xs font-medium whitespace-nowrap transition sm:text-sm ${
+                className={`relative shrink-0 py-3.5 text-[13px] font-medium whitespace-nowrap transition sm:text-[15px] ${
                   active
                     ? "text-[var(--text-primary)]"
                     : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                 }`}
               >
                 <span>{cat.label}</span>
-                <span className="ml-1.5 text-[11px] text-[var(--text-muted)]">
+                <span className="ml-1.5 text-xs text-[var(--text-muted)]">
                   {count}
                 </span>
                 {active && (
@@ -325,14 +325,14 @@ export function WrappedDashboard({
         <div className="mx-auto w-full max-w-[990px]">
           {/* Category Centered Heading */}
           <div className="text-center">
-            <p className="font-mono-label text-[10px] tracking-[0.26em] text-[var(--accent)] uppercase">
+            <p className="font-mono-label text-[11px] tracking-[0.26em] text-[var(--accent)] uppercase">
               CATEGORY
             </p>
-            <h2 className="font-editorial mt-2 inline-flex items-center gap-3 text-[2.15rem] font-bold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[2.55rem]">
+            <h2 className="font-editorial mt-2 inline-flex items-center gap-3 text-[2.35rem] font-bold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[2.85rem]">
               <span>{activeCategoryMeta.label}</span>
-              <ArrowRight className="h-5 w-5 text-[var(--text-muted)]" />
+              <ArrowRight className="h-6 w-6 text-[var(--text-muted)]" />
             </h2>
-            <p className="mt-2 text-xs text-[var(--text-secondary)] sm:text-[13px]">
+            <p className="mt-2.5 text-[13px] text-[var(--text-secondary)] sm:text-[15px]">
               {activeCategoryMeta.description}
             </p>
           </div>
@@ -342,7 +342,7 @@ export function WrappedDashboard({
             <button
               type="button"
               onClick={toggleAllSections}
-              className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-4 py-1.5 text-[13px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             >
               {allExpanded ? "Collapse All" : "Expand All"}
             </button>
@@ -381,7 +381,7 @@ export function WrappedDashboard({
 
       {/* Footer */}
       <footer className="mt-20 border-t border-[var(--border-subtle)] px-5 py-6 sm:px-10 lg:px-14">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
           <span>
             {user.displayName}&apos;s {activeYear} Wrapped
           </span>

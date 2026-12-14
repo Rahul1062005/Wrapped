@@ -94,11 +94,17 @@ export function SectionBanner({
       <button
         type="button"
         onClick={onToggle}
-        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[4px] bg-transparent px-7 py-7 text-left outline-none transition-colors duration-300 focus:outline-none focus-visible:outline-none sm:px-9 sm:py-8"
-        style={{
-          borderLeftColor: palette.accent,
-        }}
+        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 bg-transparent px-7 py-7 text-left outline-none transition-colors duration-300 focus:outline-none focus-visible:outline-none sm:px-9 sm:py-8"
       >
+        {/* Left Accent Pillar that grows taller and thicker on hover */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 bottom-0 left-0 w-[4px] origin-center transition-all duration-300 ease-out group-hover:-top-1 group-hover:-bottom-1 group-hover:w-[7px]"
+          style={{
+            backgroundColor: palette.accent,
+            boxShadow: `0 0 14px ${palette.accent}55`,
+          }}
+        />
         {/* Top fading border (open at right end) */}
         <span
           aria-hidden="true"
@@ -139,13 +145,13 @@ export function SectionBanner({
         <div className="relative z-10 min-w-0 flex-1">
           <div className="mb-2.5 flex items-center gap-3">
             <span
-              className="font-mono-label text-[11px] font-semibold tracking-[0.16em]"
+              className="font-mono-label text-xs font-semibold tracking-[0.16em]"
               style={{ color: palette.accent }}
             >
               {section.number}
             </span>
             <span
-              className="font-mono-label rounded-[2px] border px-2.5 py-0.5 text-[10px] font-medium tracking-[0.14em] uppercase"
+              className="font-mono-label rounded-[2px] border px-2.5 py-0.5 text-[11px] font-medium tracking-[0.14em] uppercase"
               style={{
                 color: palette.accent,
                 borderColor: palette.badgeBorder,
@@ -155,13 +161,13 @@ export function SectionBanner({
             </span>
           </div>
 
-          <div className="origin-left transition-transform duration-300 ease-out group-hover:translate-x-4 group-hover:scale-[1.06]">
-            <h3 className="font-display-wide origin-left text-[1.75rem] leading-[1.04] font-extrabold tracking-[-0.02em] text-[var(--text-primary)] sm:inline-block sm:scale-x-[1.28] sm:scale-y-[0.88] sm:text-[2.25rem] md:text-[2.45rem]">
+          <div className="origin-left transition-transform duration-300 ease-out group-hover:translate-x-4 group-hover:-translate-y-0.5 group-hover:scale-[1.06]">
+            <h3 className="font-display-wide origin-left text-[1.85rem] leading-[1.04] font-extrabold tracking-[-0.02em] text-[var(--text-primary)] sm:inline-block sm:scale-x-[1.28] sm:scale-y-[0.88] sm:text-[2.4rem] md:text-[2.6rem]">
               {title}
             </h3>
           </div>
 
-          <p className="mt-2.5 text-xs text-[var(--text-secondary)] sm:text-[13px]">
+          <p className="mt-2.5 origin-left text-[13px] text-[var(--text-secondary)] transition-all duration-300 ease-out group-hover:translate-x-2 group-hover:-translate-y-0.5 group-hover:scale-[1.02] group-hover:text-[var(--text-primary)] sm:text-[14.5px]">
             {description}
           </p>
         </div>
