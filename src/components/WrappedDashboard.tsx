@@ -330,7 +330,7 @@ export function WrappedDashboard({
       </nav>
 
       {/* Active Category Header + Sections */}
-      <main className="w-full px-5 pt-10 sm:px-10 sm:pt-12 lg:px-14">
+      <main className="w-full px-5 pt-10 pb-20 sm:px-10 sm:pt-12 lg:px-14">
         <div className="mx-auto w-full max-w-[990px]">
           {/* Category Centered Heading (interactive Next-Category button) */}
           <div className="text-center">
@@ -410,7 +410,7 @@ export function WrappedDashboard({
       </main>
 
       {/* Footer */}
-      <footer className="mt-auto px-5 pt-24 pb-7 sm:px-10 lg:px-14">
+      <footer className="mt-auto border-t border-[var(--border-subtle)] px-5 py-7 sm:px-10 lg:px-14">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
           <span>
             {user.displayName}&apos;s {activeYear} Wrapped
