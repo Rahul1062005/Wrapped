@@ -94,7 +94,7 @@ export function SectionBanner({
       <button
         type="button"
         onClick={onToggle}
-        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[4px] bg-transparent px-6 py-7 text-left outline-none transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.012] focus:outline-none focus-visible:outline-none sm:px-8 sm:py-8"
+        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[4px] bg-transparent px-7 py-9 text-left outline-none transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.012] focus:outline-none focus-visible:outline-none sm:px-10 sm:py-11"
         style={{
           borderLeftColor: palette.accent,
         }}
@@ -137,15 +137,15 @@ export function SectionBanner({
         />
 
         <div className="relative z-10 min-w-0 flex-1">
-          <div className="mb-3 flex items-center gap-2.5">
+          <div className="mb-3.5 flex items-center gap-3">
             <span
-              className="font-mono-label text-[10px] font-semibold tracking-[0.16em]"
+              className="font-mono-label text-[11px] font-semibold tracking-[0.16em]"
               style={{ color: palette.accent }}
             >
               {section.number}
             </span>
             <span
-              className="font-mono-label rounded-[2px] border px-2 py-0.5 text-[9.5px] tracking-[0.14em] uppercase"
+              className="font-mono-label rounded-[2px] border px-2.5 py-0.5 text-[10px] tracking-[0.14em] uppercase"
               style={{
                 color: palette.accent,
                 borderColor: palette.badgeBorder,
@@ -156,24 +156,24 @@ export function SectionBanner({
           </div>
 
           <div className="transition-transform duration-300 ease-out group-hover:translate-x-2.5">
-            <h3 className="font-display-wide origin-left text-[1.5rem] leading-[1.05] font-extrabold tracking-[-0.02em] text-[var(--text-primary)] sm:inline-block sm:scale-x-[1.15] sm:scale-y-[0.9] sm:text-[1.95rem] md:text-[2.15rem]">
+            <h3 className="font-display-wide origin-left text-[1.75rem] leading-[1.05] font-extrabold tracking-[-0.02em] text-[var(--text-primary)] sm:inline-block sm:scale-x-[1.16] sm:scale-y-[0.92] sm:text-[2.3rem] md:text-[2.55rem]">
               {title}
             </h3>
           </div>
 
-          <p className="mt-2.5 text-[11.5px] text-[var(--text-secondary)] sm:text-[12.5px]">
+          <p className="mt-3 text-xs text-[var(--text-secondary)] sm:text-[13.5px]">
             {description}
           </p>
         </div>
 
         <span
-          className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center transition-transform duration-300 ease-out group-hover:translate-x-2 sm:mr-3"
+          className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center transition-transform duration-300 ease-out group-hover:translate-x-2 sm:mr-3"
           style={{ color: palette.accent }}
         >
           {expanded ? (
-            <ArrowDown className="h-5 w-5" strokeWidth={1.75} />
+            <ArrowDown className="h-6 w-6" strokeWidth={1.75} />
           ) : (
-            <ArrowRight className="h-5 w-5" strokeWidth={1.75} />
+            <ArrowRight className="h-6 w-6" strokeWidth={1.75} />
           )}
         </span>
       </button>
