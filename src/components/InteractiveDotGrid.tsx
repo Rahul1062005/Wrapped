@@ -103,8 +103,8 @@ export function InteractiveDotGrid() {
       const spacing = 36;
       const offsetX = 18;
       const offsetY = 18;
-      const glowRadius = pointerActive ? 195 : 140;
-      const maxAlpha = pointerActive ? 1 : 0.75;
+      const glowRadius = pointerActive ? 215 : 145;
+      const maxAlpha = pointerActive ? 1 : 0.78;
 
       for (let x = offsetX; x < width; x += spacing) {
         for (let y = offsetY; y < height; y += spacing) {
@@ -114,15 +114,15 @@ export function InteractiveDotGrid() {
 
           if (dist < glowRadius) {
             const strength = Math.pow(1 - dist / glowRadius, 1.15);
-            const radius = 1.2 + strength * 2.85;
+            const radius = 1.2 + strength * 5.2;
 
             // Soft luminous glow halo around dots near the cursor
-            if (strength > 0.15) {
+            if (strength > 0.12) {
               ctx.fillStyle = `rgba(${ar}, ${ag}, ${ab}, ${(
-                strength * 0.34
+                strength * 0.36
               ).toFixed(3)})`;
               ctx.beginPath();
-              ctx.arc(x, y, radius + 4.5, 0, Math.PI * 2);
+              ctx.arc(x, y, radius + 7, 0, Math.PI * 2);
               ctx.fill();
             }
 
