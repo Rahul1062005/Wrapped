@@ -173,7 +173,7 @@ export function WrappedDashboard({
   return (
     <div className="min-h-screen pb-20">
       {/* Top Bar */}
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-5 sm:px-8 sm:pt-7">
+      <header className="flex w-full items-center justify-between gap-3 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-14">
         <div className="font-mono-label truncate text-[10px] tracking-[0.22em] text-[var(--text-secondary)] uppercase sm:text-[11px]">
           {user.displayName.toUpperCase()} · {activeYear} ARCHIVE
         </div>
@@ -265,7 +265,7 @@ export function WrappedDashboard({
       </header>
 
       {/* Hero Section */}
-      <section className="relative mx-auto w-full max-w-6xl px-4 pt-5 pb-10 sm:px-8 sm:pt-7 sm:pb-12">
+      <section className="relative w-full px-5 pt-5 pb-10 sm:px-10 sm:pt-7 sm:pb-12 lg:px-14">
         <div className="border-t border-[var(--border-subtle)] pt-9 sm:pt-12">
           <div className="max-w-4xl">
             <h1 className="font-editorial text-[2.25rem] leading-[1.06] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[3.25rem] lg:text-[3.75rem]">
@@ -289,7 +289,7 @@ export function WrappedDashboard({
 
       {/* Sticky Category Tabs Bar */}
       <nav className="sticky top-0 z-20 border-y border-[var(--border-subtle)] bg-[var(--bg-primary)]/80 backdrop-blur-md">
-        <div className="no-scrollbar mx-auto flex w-full max-w-6xl items-center gap-6 overflow-x-auto px-4 sm:gap-8 sm:px-8">
+        <div className="no-scrollbar flex w-full items-center gap-6 overflow-x-auto px-5 sm:gap-8 sm:px-10 lg:px-14">
           {visibleCategories.map((cat) => {
             const count = items.filter((i) => i.category === cat.id).length;
             const active = activeCategory === cat.id;
@@ -321,7 +321,7 @@ export function WrappedDashboard({
       </nav>
 
       {/* Active Category Header + Sections */}
-      <main className="mx-auto w-full max-w-6xl px-4 pt-10 sm:px-8 sm:pt-12">
+      <main className="w-full px-5 pt-10 sm:px-10 sm:pt-12 lg:px-14">
         {/* Category Centered Heading */}
         <div className="text-center">
           <p className="font-mono-label text-[10px] tracking-[0.26em] text-[var(--accent)] uppercase">
@@ -348,7 +348,7 @@ export function WrappedDashboard({
         </div>
 
         {/* Section List */}
-        <div className="mx-auto mt-9 max-w-5xl space-y-7">
+        <div className="mt-9 space-y-7">
           {categorySections.map((sec) => {
             const sectionItems = items.filter(
               (item) =>

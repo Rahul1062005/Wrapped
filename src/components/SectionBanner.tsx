@@ -99,7 +99,7 @@ export function SectionBanner({
       <button
         type="button"
         onClick={onToggle}
-        className="group relative flex w-full items-center justify-between gap-4 border-l-[3px] px-6 py-8 text-left transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.012] sm:px-9 sm:py-10"
+        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[3px] bg-transparent px-6 py-8 text-left outline-none transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.008] focus:outline-none focus-visible:outline-none sm:px-9 sm:py-10"
         style={{
           borderLeftColor: palette.accent,
         }}
