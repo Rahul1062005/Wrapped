@@ -77,7 +77,7 @@ export function InteractiveDotGrid() {
       }
     }
 
-    function handleMouseMove(e: MouseEvent) {
+    function handlePointerMove(e: MouseEvent | PointerEvent) {
       pointerActive = true;
       targetX = e.clientX;
       targetY = e.clientY;
@@ -85,8 +85,6 @@ export function InteractiveDotGrid() {
 
     function handleMouseLeave() {
       pointerActive = false;
-      targetX = width * 0.72;
-      targetY = Math.min(height * 0.28, 240);
     }
 
     function render() {
@@ -105,8 +103,8 @@ export function InteractiveDotGrid() {
       const spacing = 36;
       const offsetX = 18;
       const offsetY = 18;
-      const glowRadius = pointerActive ? 175 : 135;
-      const maxAlpha = pointerActive ? 1 : 0.65;
+      const glowRadius = pointerActive ? 195 : 140;
+      const maxAlpha = pointerActive ? 1 : 0.75;
 
       for (let x = offsetX; x < width; x += spacing) {
         for (let y = offsetY; y < height; y += spacing) {
@@ -115,16 +113,16 @@ export function InteractiveDotGrid() {
           const dist = Math.hypot(dx, dy);
 
           if (dist < glowRadius) {
-            const strength = Math.pow(1 - dist / glowRadius, 1.45);
-            const radius = 1.2 + strength * 1.9;
+            const strength = Math.pow(1 - dist / glowRadius, 1.15);
+            const radius = 1.2 + strength * 2.85;
 
-            // Soft outer halo on bright dots near the pointer
-            if (strength > 0.25) {
+            // Soft luminous glow halo around dots near the cursor
+            if (strength > 0.15) {
               ctx.fillStyle = `rgba(${ar}, ${ag}, ${ab}, ${(
-                strength * 0.24
+                strength * 0.34
               ).toFixed(3)})`;
               ctx.beginPath();
-              ctx.arc(x, y, radius + 3.2, 0, Math.PI * 2);
+              ctx.arc(x, y, radius + 4.5, 0, Math.PI * 2);
               ctx.fill();
             }
 
@@ -134,9 +132,9 @@ export function InteractiveDotGrid() {
             ctx.arc(x, y, 1.15, 0, Math.PI * 2);
             ctx.fill();
 
-            // Bright accent dot
+            // Bright enlarged accent dot
             ctx.fillStyle = `rgba(${ar}, ${ag}, ${ab}, ${(
-              strength * maxAlpha
+              Math.min(1, strength * maxAlpha * 1.15)
             ).toFixed(3)})`;
             ctx.beginPath();
             ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -155,7 +153,8 @@ export function InteractiveDotGrid() {
 
     resize();
     window.addEventListener("resize", resize);
-    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("mousemove", handlePointerMove, { passive: true });
     document.addEventListener("mouseleave", handleMouseLeave);
 
     rafId = window.requestAnimationFrame(render);
@@ -163,7 +162,8 @@ export function InteractiveDotGrid() {
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("mousemove", handlePointerMove);
       document.removeEventListener("mouseleave", handleMouseLeave);
     };
   }, []);

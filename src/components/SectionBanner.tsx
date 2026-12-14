@@ -90,11 +90,11 @@ export function SectionBanner({
 
   return (
     <section className="space-y-6">
-      {/* Open-Ended Banner Header with Pop-Out Hover */}
+      {/* Open-Ended Banner Header with Pop-Out Diagonal Hover */}
       <button
         type="button"
         onClick={onToggle}
-        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[4px] bg-transparent px-7 py-9 text-left outline-none transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.012] focus:outline-none focus-visible:outline-none sm:px-10 sm:py-11"
+        className="group relative flex w-full cursor-pointer items-center justify-between gap-4 border-0 border-l-[4px] bg-transparent px-7 py-9 text-left outline-none transition-transform duration-300 ease-out hover:translate-x-2.5 hover:-translate-y-1.5 hover:scale-[1.022] focus:outline-none focus-visible:outline-none sm:px-10 sm:py-11"
         style={{
           borderLeftColor: palette.accent,
         }}
