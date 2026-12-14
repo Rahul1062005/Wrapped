@@ -145,6 +145,15 @@ export function WrappedDashboard({
   }
 
   const activeCategoryMeta = getCategoryMeta(activeCategory);
+  const currentCategoryIndex = visibleCategories.findIndex(
+    (c) => c.id === activeCategory
+  );
+  const nextCategoryMeta =
+    visibleCategories.length > 1
+      ? visibleCategories[
+          (currentCategoryIndex + 1) % visibleCategories.length
+        ]
+      : null;
   const categorySections = getSectionsForCategory(
     activeCategory,
     user.preferences.visibleSections
@@ -323,15 +332,36 @@ export function WrappedDashboard({
       {/* Active Category Header + Sections */}
       <main className="w-full px-5 pt-10 sm:px-10 sm:pt-12 lg:px-14">
         <div className="mx-auto w-full max-w-[990px]">
-          {/* Category Centered Heading */}
+          {/* Category Centered Heading (interactive Next-Category button) */}
           <div className="text-center">
             <p className="font-mono-label text-[11px] tracking-[0.26em] text-[var(--accent)] uppercase">
               CATEGORY
             </p>
-            <h2 className="font-editorial mt-2 inline-flex items-center gap-3 text-[2.35rem] font-bold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[2.85rem]">
-              <span>{activeCategoryMeta.label}</span>
-              <ArrowRight className="h-6 w-6 text-[var(--text-muted)]" />
-            </h2>
+            <div className="mt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  if (nextCategoryMeta) setActiveCategory(nextCategoryMeta.id);
+                }}
+                title={
+                  nextCategoryMeta ? `Next: ${nextCategoryMeta.label}` : undefined
+                }
+                className="group relative inline-flex cursor-pointer items-center gap-3 pb-1.5 outline-none transition-all duration-300 ease-out hover:scale-[1.06] focus:outline-none focus-visible:outline-none"
+              >
+                <span className="font-editorial text-[2.35rem] font-bold tracking-[-0.015em] text-[var(--text-primary)] transition-colors duration-300 group-hover:text-[var(--accent)] sm:text-[2.85rem]">
+                  {activeCategoryMeta.label}
+                </span>
+                <ArrowRight className="h-6 w-6 text-[var(--text-muted)] transition-all duration-300 group-hover:translate-x-1.5 group-hover:text-[var(--accent)]" />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] origin-left scale-x-0 transition-transform duration-300 ease-out group-hover:scale-x-100"
+                  style={{
+                    backgroundColor: "var(--accent)",
+                    boxShadow: "0 0 12px var(--accent)",
+                  }}
+                />
+              </button>
+            </div>
             <p className="mt-2.5 text-[13px] text-[var(--text-secondary)] sm:text-[15px]">
               {activeCategoryMeta.description}
             </p>
