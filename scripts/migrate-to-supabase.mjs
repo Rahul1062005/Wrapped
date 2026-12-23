@@ -27,7 +27,9 @@ async function upsert(table, rows, onConflict = "id") {
       method: "POST",
       headers: {
         apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+        ...(serviceKey.startsWith("sb_secret_")
+          ? {}
+          : { Authorization: `Bearer ${serviceKey}` }),
         "Content-Type": "application/json",
         Prefer: "resolution=merge-duplicates",
       },

@@ -88,7 +88,9 @@ async function sbFetch<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {
     apikey: cfg.serviceKey,
-    Authorization: `Bearer ${cfg.serviceKey}`,
+    ...(cfg.serviceKey.startsWith("sb_secret_")
+      ? {}
+      : { Authorization: `Bearer ${cfg.serviceKey}` }),
     "Content-Type": "application/json",
     ...(init.headers as Record<string, string> | undefined),
   };
