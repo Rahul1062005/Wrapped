@@ -7,8 +7,6 @@ import {
   Check,
   Copy,
   Crown,
-  Download,
-  ExternalLink,
   Globe,
   Lock,
   MessageCircle,
@@ -510,25 +508,26 @@ export function ProfileHubClient({
     }
   }
 
-  const profileUrlPath = `/u/${user.handle}`;
-
   return (
     <div className="flex min-h-screen flex-col">
       {/* Top Bar */}
-      <header className="flex w-full items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4 sm:px-10 lg:px-14">
+      <header className="flex w-full items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-4 sm:gap-3 sm:px-10 lg:px-14">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/85 px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/85 px-3 py-2 text-xs font-medium whitespace-nowrap text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] sm:gap-2 sm:px-3.5"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Wrapped
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+          <span className="sm:hidden">Back</span>
+          <span className="hidden sm:inline">Back to Wrapped</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setStatsYear(user.activeYear)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+            aria-label="Stats"
+            title="Stats"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:px-3"
           >
             <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span className="hidden sm:inline">Stats</span>
@@ -537,7 +536,9 @@ export function ProfileHubClient({
           <button
             type="button"
             onClick={() => setShareYear(user.activeYear)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+            aria-label="Share"
+            title="Share"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:px-3"
           >
             <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span className="hidden sm:inline">Share</span>
@@ -546,12 +547,14 @@ export function ProfileHubClient({
           <button
             type="button"
             onClick={() => void handleCopyProfileLink()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+            aria-label="Copy profile link"
+            title="Copy Link"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:px-3"
           >
             {copiedLink ? (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-400" />
-                Copied!
+                <span className="hidden sm:inline">Copied!</span>
               </>
             ) : (
               <>
@@ -560,23 +563,6 @@ export function ProfileHubClient({
               </>
             )}
           </button>
-
-          <Link
-            href="/download"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
-          >
-            <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
-            <span className="hidden sm:inline">Get Apps</span>
-          </Link>
-
-          <Link
-            href={profileUrlPath}
-            target="_blank"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
-          >
-            <ExternalLink className="h-3.5 w-3.5 text-[var(--accent)]" />
-            <span className="hidden sm:inline">Public View</span>
-          </Link>
 
           <button
             type="button"
