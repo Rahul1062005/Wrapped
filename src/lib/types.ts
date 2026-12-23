@@ -17,6 +17,7 @@ export type SectionKey =
 export type MediaSource =
   | "tmdb"
   | "imdb"
+  | "anilist"
   | "jikan"
   | "rawg"
   | "tvmaze"

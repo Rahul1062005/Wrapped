@@ -91,6 +91,8 @@ export async function searchMedia(
   }
 
   if (category === "anime") {
+    const anilistResults = await searchAnilistAnime(q);
+    if (anilistResults.length > 0) return anilistResults;
     return searchJikanAnime(q);
   }
 
@@ -307,6 +309,63 @@ async function searchTvmaze(
   }));
 }
 
+async function searchAnilistAnime(q: string): Promise<MediaSearchResult[]> {
+  const query = `query ($search: String) {
+    Page(perPage: 12) {
+      media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
+        id
+        title { english romaji }
+        seasonYear
+        startDate { year }
+        format
+        genres
+        coverImage { extraLarge large }
+      }
+    }
+  }`;
+
+  try {
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ query, variables: { search: q } }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as {
+      data?: {
+        Page?: {
+          media?: Array<{
+            id: number;
+            title?: { english?: string | null; romaji?: string | null };
+            seasonYear?: number | null;
+            startDate?: { year?: number | null };
+            format?: string | null;
+            genres?: string[];
+            coverImage?: { extraLarge?: string | null; large?: string | null };
+          }>;
+        };
+      };
+    };
+
+    return (data.data?.Page?.media ?? []).map((a) => ({
+      externalId: String(a.id),
+      source: "anilist",
+      title: a.title?.english || a.title?.romaji || "Untitled Anime",
+      releaseYear: String(a.seasonYear || a.startDate?.year || "—"),
+      posterUrl: a.coverImage?.extraLarge || a.coverImage?.large || null,
+      subtitle: [a.format, a.genres?.[0]].filter(Boolean).join(" · "),
+      genres: a.genres ?? [],
+    }));
+  } catch {
+    return [];
+  }
+}
+
 async function searchJikanAnime(q: string): Promise<MediaSearchResult[]> {
   const res = await fetch(
     `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(q)}&limit=12`,
@@ -482,6 +541,8 @@ export async function fetchMediaDetails(
     details = await fetchItunesMovieDetails(externalId);
   } else if (source === "tvmaze") {
     details = await fetchTvmazeDetails(externalId);
+  } else if (source === "anilist") {
+    details = await fetchAnilistDetails(externalId);
   } else if (source === "jikan") {
     details = await fetchJikanDetails(externalId);
   } else if (source === "rawg" && rawgKey) {
@@ -894,6 +955,127 @@ async function fetchTvmazeDetails(
     trailerYoutubeId: null,
     trailerUrl: null,
   };
+}
+
+async function fetchAnilistDetails(
+  id: string
+): Promise<MediaDetailsPayload | null> {
+  const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) return null;
+
+  const query = `query ($id: Int) {
+    Media(id: $id, type: ANIME) {
+      id
+      title { english romaji }
+      seasonYear
+      startDate { year }
+      format
+      genres
+      description(asHtml: false)
+      coverImage { extraLarge large }
+      bannerImage
+      studios(isMain: true) { nodes { name } }
+      trailer { id site }
+      characters(sort: [ROLE, RELEVANCE], perPage: 6) {
+        edges {
+          node { name { full } image { medium } }
+          voiceActors(language: JAPANESE, sort: [RELEVANCE]) {
+            name { full }
+            image { medium }
+          }
+        }
+      }
+    }
+  }`;
+
+  try {
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ query, variables: { id: numId } }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as {
+      data?: {
+        Media?: {
+          id: number;
+          title?: { english?: string | null; romaji?: string | null };
+          seasonYear?: number | null;
+          startDate?: { year?: number | null };
+          format?: string | null;
+          genres?: string[];
+          description?: string | null;
+          coverImage?: { extraLarge?: string | null; large?: string | null };
+          bannerImage?: string | null;
+          studios?: { nodes?: Array<{ name?: string }> };
+          trailer?: { id?: string | null; site?: string | null } | null;
+          characters?: {
+            edges?: Array<{
+              node?: { name?: { full?: string }; image?: { medium?: string } };
+              voiceActors?: Array<{
+                name?: { full?: string };
+                image?: { medium?: string };
+              }>;
+            }>;
+          };
+        };
+      };
+    };
+
+    const a = json.data?.Media;
+    if (!a) return null;
+
+    const studio = a.studios?.nodes?.[0]?.name;
+    const cast: CastMember[] = (a.characters?.edges ?? []).map((edge) => {
+      const va = edge.voiceActors?.[0];
+      const charName = edge.node?.name?.full || "Character";
+      if (va?.name?.full) {
+        return {
+          name: va.name.full,
+          role: charName,
+          imageUrl: va.image?.medium || edge.node?.image?.medium || null,
+        };
+      }
+      return {
+        name: charName,
+        role: "Character",
+        imageUrl: edge.node?.image?.medium || null,
+      };
+    });
+
+    if (studio && !cast.some((c) => c.name === studio)) {
+      cast.push({ name: studio, role: "Studio", imageUrl: null });
+    }
+
+    const ytId =
+      a.trailer?.site?.toLowerCase() === "youtube" && a.trailer.id
+        ? a.trailer.id
+        : null;
+
+    return {
+      externalId: String(a.id),
+      source: "anilist",
+      title: a.title?.english || a.title?.romaji || "Untitled Anime",
+      releaseYear: String(a.seasonYear || a.startDate?.year || "—"),
+      language: "Japanese",
+      subgenre: a.format || a.genres?.[0],
+      creator: studio,
+      genres: a.genres ?? [],
+      synopsis: stripHtml(a.description) || "No synopsis available.",
+      posterUrl: a.coverImage?.extraLarge || a.coverImage?.large || null,
+      backdropUrl: a.bannerImage || null,
+      cast,
+      trailerYoutubeId: ytId,
+      trailerUrl: ytId ? `https://www.youtube.com/watch?v=${ytId}` : null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function fetchJikanDetails(
