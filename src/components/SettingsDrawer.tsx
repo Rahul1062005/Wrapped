@@ -278,7 +278,7 @@ export function SettingsDrawer({
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+        <div className="no-scrollbar flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {/* Display Name */}
           <form onSubmit={handleSaveName}>
             <label className="font-mono-label mb-2 block text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
@@ -759,53 +759,71 @@ export function SettingsDrawer({
             </button>
           </div>
 
-          {/* Import / Export Backup */}
+          {/* Save & Import Your List */}
           <div className="space-y-2.5">
             <p className="font-mono-label text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
-              BACKUP &amp; IMPORT
+              SAVE &amp; IMPORT
+            </p>
+            <p className="text-[11px] text-[var(--text-secondary)]">
+              Download a copy of your list, or bring movies back in anytime.
             </p>
             <div className="grid grid-cols-2 gap-2">
               <a
                 href="/api/export?format=json"
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="inline-flex flex-col items-center justify-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-center transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
-                <Download className="h-3.5 w-3.5" />
-                Export JSON
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
+                  <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  Save Backup
+                </span>
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  Restore later
+                </span>
               </a>
               <a
                 href="/api/export?format=csv"
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="inline-flex flex-col items-center justify-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-center transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
-                <Download className="h-3.5 w-3.5" />
-                Export CSV
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
+                  <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  Download Sheet
+                </span>
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  Opens in Excel
+                </span>
               </a>
             </div>
 
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 p-3">
-              <div className="mb-2 flex items-center gap-1.5">
+              <div className="mb-1.5 flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setImportMode("json")}
-                  className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase ${
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                     importMode === "json"
                       ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                      : "text-[var(--text-muted)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                   }`}
                 >
-                  JSON Backup
+                  Restore Backup
                 </button>
                 <button
                   type="button"
                   onClick={() => setImportMode("letterboxd")}
-                  className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase ${
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                     importMode === "letterboxd"
                       ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                      : "text-[var(--text-muted)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                   }`}
                 >
-                  Letterboxd CSV
+                  From Letterboxd
                 </button>
               </div>
+              <p className="mb-2.5 text-[10px] text-[var(--text-muted)]">
+                {importMode === "json"
+                  ? "Pick a backup file you saved earlier to bring your list back."
+                  : "Upload the movie list file exported from your Letterboxd account."}
+              </p>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -821,10 +839,10 @@ export function SettingsDrawer({
               >
                 <Upload className="h-3.5 w-3.5" />
                 {importing
-                  ? "Importing..."
+                  ? "Adding your titles..."
                   : importMode === "json"
-                  ? "Upload Wrapped JSON Backup"
-                  : "Upload Letterboxd Movies CSV"}
+                  ? "Choose Backup File"
+                  : "Choose Movie List"}
               </button>
               {importMessage && (
                 <p className="mt-2 text-[11px] text-[var(--accent)]">

@@ -396,7 +396,7 @@ export function SharedWrappedClient({
               </button>
             </div>
 
-            <div className="overflow-y-auto p-5 sm:p-7">
+            <div className="no-scrollbar overflow-y-auto p-5 sm:p-7">
               <div className="grid gap-6 sm:grid-cols-12 sm:gap-8">
                 <div className="sm:col-span-4">
                   <div className="aspect-[2/3] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-lg">

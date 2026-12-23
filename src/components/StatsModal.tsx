@@ -321,7 +321,7 @@ export function StatsModal({
           </div>
         </div>
 
-        <div className="space-y-6 overflow-y-auto p-5 sm:p-6">
+        <div className="no-scrollbar space-y-6 overflow-y-auto p-5 sm:p-6">
           {/* Headline KPIs */}
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/70 p-4">

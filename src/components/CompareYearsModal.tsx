@@ -71,8 +71,10 @@ export function CompareYearsModal({
   const availableYears = useMemo(() => {
     const set = new Set<number>(years);
     for (const item of allItems) set.add(item.year);
+    set.add(yearA);
+    set.add(yearB);
     return Array.from(set).sort((a, b) => b - a);
-  }, [years, allItems]);
+  }, [years, allItems, yearA, yearB]);
 
   const statsA = useMemo(
     () => summarize(allItems.filter((i) => i.year === yearA)),
@@ -119,7 +121,7 @@ export function CompareYearsModal({
           </button>
         </div>
 
-        <div className="space-y-6 overflow-y-auto p-5 sm:p-6">
+        <div className="no-scrollbar space-y-6 overflow-y-auto p-5 sm:p-6">
           {loading ? (
             <div className="flex items-center justify-center py-12 text-xs text-[var(--text-muted)]">
               <Loader2 className="mr-2 h-4 w-4 animate-spin text-[var(--accent)]" />

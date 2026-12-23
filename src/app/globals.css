@@ -167,11 +167,31 @@ body {
   font-family: var(--font-mono), ui-monospace, monospace;
 }
 
-/* Subtle horizontal scrollbar hiding for mobile category tabs */
+/* Subtle horizontal scrollbar hiding for tabs & modals */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Sleek theme-matched page scrollbar instead of bright OS default */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-muted);
 }

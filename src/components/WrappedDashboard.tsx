@@ -77,14 +77,30 @@ export function WrappedDashboard({
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [sortMode, setSortMode] = useState<SortMode>("rank");
 
-  // Sync optional ?category=... when navigating back from a detail page
+  // Sync fresh data & optional ?category=...&section=... when returning from a detail page
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const catParam = params.get("category") as CategoryId | null;
+    const sectionParam = params.get("section");
     if (catParam && user.preferences.visibleCategories.includes(catParam)) {
       setActiveCategory(catParam);
     }
-  }, [user.preferences.visibleCategories]);
+    if (sectionParam) {
+      setExpandedMap({ [sectionParam]: true });
+    }
+    if (catParam || sectionParam) {
+      window.history.replaceState({}, "", "/");
+    }
+    // Always sync fresh items from DB (prevents stale Router Cache crowns/ratings)
+    void fetch(`/api/auth/me?year=${activeYear}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { user?: SafeUser; items?: WrappedItem[] } | null) => {
+        if (data?.user) setUser(data.user);
+        if (data?.items) setItems(data.items);
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Sync theme attributes to <html> whenever preferences change
   useEffect(() => {

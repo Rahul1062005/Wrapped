@@ -258,7 +258,7 @@ export function SectionBanner({
                     <div
                       className={`relative aspect-[2/3] w-full overflow-hidden rounded-lg border bg-[var(--bg-card)] transition ${
                         item.isTopPick
-                          ? "border-amber-400/80 ring-1 ring-amber-400/40"
+                          ? "border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.28)] ring-1 ring-amber-400/60"
                           : isOver
                           ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/40"
                           : "border-[var(--border-subtle)] group-hover:border-[var(--accent)]"
@@ -282,9 +282,9 @@ export function SectionBanner({
                         {item.isTopPick && (
                           <span
                             title="Pick of the Year"
-                            className="inline-flex items-center gap-1 rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold tracking-[0.08em] text-black uppercase shadow"
+                            className="inline-flex items-center gap-1 rounded-md border border-amber-200/80 bg-amber-400 px-2 py-1 text-[10px] font-extrabold tracking-[0.06em] text-black uppercase shadow-[0_0_16px_rgba(251,191,36,0.65)]"
                           >
-                            <Crown className="h-2.5 w-2.5 fill-black" />
+                            <Crown className="h-3.5 w-3.5 fill-black" />
                             Pick
                           </span>
                         )}

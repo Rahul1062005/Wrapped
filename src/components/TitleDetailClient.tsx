@@ -110,6 +110,7 @@ export function TitleDetailClient({
         return null;
       }
       setItem(data.item);
+      router.refresh();
       return data.item;
     } catch {
       setActionError(fallbackError);
@@ -205,10 +206,10 @@ export function TitleDetailClient({
   async function handleDelete() {
     setDeleting(true);
     const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
-    if (res.ok) {
-      router.push(`/?category=${item.category}`);
-      router.refresh();
-    } else {
+      if (res.ok) {
+        router.push(`/?category=${item.category}&section=${item.section}`);
+        router.refresh();
+      } else {
       setDeleting(false);
     }
   }
@@ -218,7 +219,7 @@ export function TitleDetailClient({
       {/* Top Navigation Bar */}
       <header className="flex w-full items-center justify-between gap-4 border-b border-[var(--border-subtle)] px-5 py-4 sm:px-10 lg:px-14">
         <Link
-          href={`/?category=${item.category}`}
+          href={`/?category=${item.category}&section=${item.section}`}
           className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/85 px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -249,8 +250,14 @@ export function TitleDetailClient({
         <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
           {/* Left Poster Column */}
           <div className="lg:col-span-4">
-            <div className="sticky top-8 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-2xl">
-              <div className="aspect-[2/3] w-full">
+            <div
+              className={`sticky top-8 overflow-hidden rounded-xl border bg-[var(--bg-card)] shadow-2xl ${
+                item.isTopPick
+                  ? "border-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.28)] ring-1 ring-amber-400/50"
+                  : "border-[var(--border-subtle)]"
+              }`}
+            >
+              <div className="relative aspect-[2/3] w-full">
                 {item.posterUrl ? (
                   <img
                     src={item.posterUrl}
@@ -261,6 +268,23 @@ export function TitleDetailClient({
                   <div className="flex h-full items-center justify-center p-6 text-center font-editorial text-2xl text-[var(--text-muted)]">
                     {item.title}
                   </div>
+                )}
+
+                {item.isTopPick && (
+                  <span
+                    title={`Pick of ${item.year}`}
+                    className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-lg border border-amber-200/80 bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-black uppercase shadow-[0_0_18px_rgba(251,191,36,0.7)]"
+                  >
+                    <Crown className="h-4 w-4 fill-black" />
+                    Pick of {item.year}
+                  </span>
+                )}
+
+                {typeof item.rating === "number" && (
+                  <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-lg bg-black/80 px-2.5 py-1 text-xs font-bold text-amber-300 backdrop-blur-xs">
+                    <Star className="h-3.5 w-3.5 fill-amber-300" />
+                    {item.rating % 1 === 0 ? item.rating.toFixed(0) : item.rating.toFixed(1)}/10
+                  </span>
                 )}
               </div>
             </div>
@@ -665,7 +689,7 @@ export function TitleDetailClient({
                 More in {sectionTitle}
               </h2>
               <Link
-                href={`/?category=${item.category}`}
+                href={`/?category=${item.category}&section=${item.section}`}
                 className="font-mono-label text-[11px] tracking-[0.18em] text-[var(--accent)] uppercase hover:underline"
               >
                 VIEW ALL
