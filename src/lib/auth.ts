@@ -92,6 +92,44 @@ export function verifySessionToken(token: string): { userId: string } | null {
   }
 }
 
+export function createDesktopHandoffToken(userId: string): string {
+  const exp = Math.floor(Date.now() / 1000) + 120; // 2 minutes
+  const payload = Buffer.from(
+    JSON.stringify({ userId, exp, purpose: "desktop_handoff" })
+  ).toString("base64url");
+  const signature = signToken(payload);
+  return `${payload}.${signature}`;
+}
+
+export function verifyDesktopHandoffToken(
+  token: string
+): { userId: string } | null {
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return null;
+  const expected = signToken(payload);
+  const sigBuf = Buffer.from(signature);
+  const expBuf = Buffer.from(expected);
+  if (
+    sigBuf.length !== expBuf.length ||
+    !crypto.timingSafeEqual(sigBuf, expBuf)
+  ) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")
+    ) as { userId?: string; exp?: number; purpose?: string };
+    if (!parsed.userId || !parsed.exp || parsed.purpose !== "desktop_handoff") {
+      return null;
+    }
+    if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
+    return { userId: parsed.userId };
+  } catch {
+    return null;
+  }
+}
+
 export async function setSessionCookie(userId: string): Promise<void> {
   const cookieStore = await cookies();
   const headerStore = await headers();

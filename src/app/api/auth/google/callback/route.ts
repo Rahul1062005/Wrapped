@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import {
+  createDesktopHandoffToken,
   hashPassword,
   normalizeIdentifier,
   setSessionCookie,
@@ -9,6 +10,7 @@ import {
 import { createUser, findUserByIdentifier } from "@/lib/db";
 
 const OAUTH_STATE_COOKIE = "wrapped_google_oauth_state";
+const OAUTH_CLIENT_COOKIE = "wrapped_google_oauth_client";
 
 function getOrigin(request: Request): string {
   const url = new URL(request.url);
@@ -26,7 +28,9 @@ export async function GET(request: Request) {
 
   const cookieStore = await cookies();
   const expectedState = cookieStore.get(OAUTH_STATE_COOKIE)?.value;
+  const isDesktop = cookieStore.get(OAUTH_CLIENT_COOKIE)?.value === "desktop";
   cookieStore.delete(OAUTH_STATE_COOKIE);
+  cookieStore.delete(OAUTH_CLIENT_COOKIE);
 
   if (errorParam || !code || !state || !expectedState) {
     return NextResponse.redirect(`${origin}/?auth_error=google_cancelled`);
@@ -96,6 +100,7 @@ export async function GET(request: Request) {
 
     // Link automatically to an existing account with the same email, or create a new one
     let user = await findUserByIdentifier(normalized.identifier);
+    let userId: string;
     if (!user) {
       const displayName =
         profile.given_name?.trim() ||
@@ -109,11 +114,19 @@ export async function GET(request: Request) {
         identifierType: "email",
         passwordHash: hashPassword(randomPassword),
       });
-      await setSessionCookie(created.id);
-      return NextResponse.redirect(`${origin}/`);
+      userId = created.id;
+    } else {
+      userId = user.id;
     }
 
-    await setSessionCookie(user.id);
+    if (isDesktop) {
+      const handoff = createDesktopHandoffToken(userId);
+      return NextResponse.redirect(
+        `${origin}/auth/desktop?token=${encodeURIComponent(handoff)}`
+      );
+    }
+
+    await setSessionCookie(userId);
     return NextResponse.redirect(`${origin}/`);
   } catch {
     return NextResponse.redirect(`${origin}/?auth_error=google_failed`);

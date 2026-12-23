@@ -2,25 +2,45 @@ const { app, BrowserWindow, session, shell, Menu } = require("electron");
 const path = require("node:path");
 
 const APP_URL = "https://wrapped-sandy-xi.vercel.app";
+const PROTOCOL = "wrapped";
 const ALLOWED_HOSTS = new Set([
   "wrapped-sandy-xi.vercel.app",
-  "accounts.google.com",
-  "oauth2.googleapis.com",
-  "myaccount.google.com",
-  "ssl.gstatic.com",
   "www.youtube.com",
   "youtube.com",
   "www.youtube-nocookie.com",
 ]);
 
+// Register wrapped:// custom protocol for system-browser Google Sign-In callback
+if (process.defaultApp) {
+  if (process.argv.length >= 2) {
+    app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [
+      path.resolve(process.argv[1]),
+    ]);
+  }
+} else {
+  app.setAsDefaultProtocolClient(PROTOCOL);
+}
+
+function isGoogleOAuthStart(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    return (
+      u.hostname === "wrapped-sandy-xi.vercel.app" &&
+      u.pathname === "/api/auth/google"
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isAllowedInApp(rawUrl) {
   try {
     const u = new URL(rawUrl);
-    if (u.protocol === "about:" || u.protocol === "data:" || u.protocol === "blob:") {
-      return true;
-    }
-    if (u.hostname === "wrapped-sandy-xi.vercel.app") return true;
-    if (u.hostname.endsWith(".google.com") || u.hostname.endsWith(".gstatic.com")) {
+    if (
+      u.protocol === "about:" ||
+      u.protocol === "data:" ||
+      u.protocol === "blob:"
+    ) {
       return true;
     }
     return ALLOWED_HOSTS.has(u.hostname);
@@ -29,12 +49,34 @@ function isAllowedInApp(rawUrl) {
   }
 }
 
-function getCleanUserAgent(rawUa) {
-  // Remove Electron/x.y.z token so Google OAuth recognizes standard Chrome
-  return rawUa.replace(/\s*Electron\/[^\s]+/gi, "").replace(/\s*wrapped-desktop\/[^\s]+/gi, "");
+function extractDeepLinkFromArgv(argv) {
+  return argv.find((arg) => typeof arg === "string" && arg.startsWith(`${PROTOCOL}://`)) || null;
 }
 
 let mainWindow = null;
+let pendingDeepLink = extractDeepLinkFromArgv(process.argv);
+
+function handleDeepLink(rawUrl) {
+  if (!rawUrl || !rawUrl.startsWith(`${PROTOCOL}://`)) return;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname === "auth") {
+      const token = parsed.searchParams.get("token");
+      if (token && mainWindow) {
+        const sessionUrl = `${APP_URL}/api/auth/desktop-session?token=${encodeURIComponent(token)}`;
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.focus();
+        mainWindow.loadURL(sessionUrl);
+      }
+    }
+  } catch {
+    // ignore malformed URL
+  }
+}
+
+function openGoogleSignInInSystemBrowser() {
+  shell.openExternal(`${APP_URL}/api/auth/google?client=desktop`);
+}
 
 function createWindow() {
   const winSession = session.fromPartition("persist:wrapped");
@@ -51,7 +93,7 @@ function createWindow() {
     return callback(false);
   });
 
-  winSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+  winSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => {
     if (
       permission === "notifications" &&
       (requestingOrigin || "").startsWith(APP_URL)
@@ -80,20 +122,24 @@ function createWindow() {
     },
   });
 
-  // Hide default Electron menu bar on Windows
   if (process.platform !== "darwin") {
     Menu.setApplicationMenu(null);
   }
 
-  const cleanUa = getCleanUserAgent(mainWindow.webContents.getUserAgent());
-  mainWindow.webContents.setUserAgent(cleanUa);
-
   mainWindow.once("ready-to-show", () => {
     mainWindow.show();
+    if (pendingDeepLink) {
+      const link = pendingDeepLink;
+      pendingDeepLink = null;
+      handleDeepLink(link);
+    }
   });
 
-  // Open unrelated external links in user's default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isGoogleOAuthStart(url)) {
+      openGoogleSignInInSystemBrowser();
+      return { action: "deny" };
+    }
     if (isAllowedInApp(url)) {
       return {
         action: "allow",
@@ -108,6 +154,13 @@ function createWindow() {
   });
 
   mainWindow.webContents.on("will-navigate", (event, url) => {
+    // Always open Google Sign-In in the user's real browser (Chrome/Edge/Safari)
+    // so Google never blocks sign-in inside the embedded desktop window.
+    if (isGoogleOAuthStart(url)) {
+      event.preventDefault();
+      openGoogleSignInInSystemBrowser();
+      return;
+    }
     if (!isAllowedInApp(url)) {
       event.preventDefault();
       shell.openExternal(url);
@@ -115,7 +168,6 @@ function createWindow() {
   });
 
   mainWindow.webContents.on("did-fail-load", (_event, errorCode, _desc, validatedUrl) => {
-    // Ignore benign navigation cancellations (-3)
     if (errorCode === -3) return;
     if (validatedUrl && validatedUrl.startsWith(APP_URL)) {
       mainWindow.loadFile(path.join(__dirname, "offline.html"));
@@ -125,13 +177,23 @@ function createWindow() {
   mainWindow.loadURL(APP_URL);
 }
 
-// Single-instance lock so clicking a notification or shortcut focuses the open app
+// macOS deep link handler
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  if (mainWindow) handleDeepLink(url);
+  else pendingDeepLink = url;
+});
+
+// Single-instance lock (Windows deep link handler)
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    if (mainWindow) {
+  app.on("second-instance", (_event, argv) => {
+    const deepLink = extractDeepLinkFromArgv(argv);
+    if (deepLink) {
+      handleDeepLink(deepLink);
+    } else if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
