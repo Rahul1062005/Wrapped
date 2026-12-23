@@ -443,6 +443,13 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
             </button>
           </form>
         </div>
+
+        <a
+          href="/download"
+          className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-4 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+        >
+          Get Wrapped for Windows, Mac &amp; Android →
+        </a>
       </div>
     </div>
   );

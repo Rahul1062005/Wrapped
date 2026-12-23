@@ -291,42 +291,42 @@ export function StatsModal({
       />
 
       <div className="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] px-5 py-4 sm:px-6">
-          <div>
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4 sm:px-6">
+          <div className="min-w-0 flex-1">
             <p className="font-mono-label flex items-center gap-1.5 text-[10px] tracking-[0.2em] text-[var(--accent)] uppercase">
-              <BarChart3 className="h-3.5 w-3.5" />
+              <BarChart3 className="h-3.5 w-3.5 shrink-0" />
               {year} WRAPPED STATS
             </p>
             <h2 className="font-display-wide mt-1 text-base font-bold text-[var(--text-primary)] sm:text-lg">
               {displayName}&apos;s Year in Numbers
             </h2>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               disabled={downloading || stats.total === 0}
               onClick={() => void handleDownloadStoryCard()}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition disabled:opacity-40"
               style={{
                 backgroundColor: "var(--accent)",
                 color: "var(--accent-contrast)",
               }}
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5 shrink-0" />
               {downloading ? "Generating..." : "Download Story"}
             </button>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close stats"
-              className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="shrink-0 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div className="no-scrollbar space-y-6 overflow-y-auto overscroll-contain p-5 sm:p-6">
+        <div className="no-scrollbar space-y-6 overflow-x-hidden overflow-y-auto overscroll-contain p-5 sm:p-6">
           {/* Headline KPIs */}
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/70 p-4">
@@ -392,11 +392,11 @@ export function StatsModal({
                 <Crown className="h-3.5 w-3.5 fill-amber-300" />
                 PICKS OF {year}
               </p>
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {stats.topPicks.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center gap-3 rounded-xl border border-amber-400/35 bg-[var(--bg-primary)]/60 p-2.5"
+                    className="flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-amber-400/35 bg-[var(--bg-primary)]/60 p-2.5"
                   >
                     {p.posterUrl ? (
                       <img
@@ -409,11 +409,11 @@ export function StatsModal({
                         {p.title.slice(0, 2)}
                       </div>
                     )}
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-xs leading-snug font-semibold break-words text-[var(--text-primary)]">
                         {p.title}
                       </p>
-                      <p className="font-mono-label text-[10px] text-[var(--text-muted)] uppercase">
+                      <p className="font-mono-label mt-0.5 text-[10px] text-[var(--text-muted)] uppercase">
                         {p.category}
                         {typeof p.rating === "number" ? ` · ★ ${p.rating}` : ""}
                       </p>
