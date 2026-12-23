@@ -456,9 +456,21 @@ export function WrappedDashboard({
   return (
     <div className="flex min-h-screen flex-col">
       {/* Top Bar */}
-      <header className="flex w-full items-center justify-between gap-3 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-14">
-        <div className="font-mono-label truncate text-[11px] tracking-[0.22em] text-[var(--text-secondary)] uppercase sm:text-xs">
-          {user.displayName.toUpperCase()} · {activeYear} ARCHIVE
+      <header className="flex w-full items-center justify-between gap-2 px-4 pt-5 sm:gap-3 sm:px-10 sm:pt-7 lg:px-14">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className="font-editorial flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] text-base font-bold sm:hidden"
+            style={{
+              backgroundColor: "var(--accent-soft)",
+              color: "var(--accent)",
+            }}
+            aria-label="Wrapped"
+          >
+            W
+          </span>
+          <div className="font-mono-label hidden truncate text-[11px] tracking-[0.22em] text-[var(--text-secondary)] uppercase sm:block sm:text-xs">
+            {user.displayName.toUpperCase()} · {activeYear} ARCHIVE
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">

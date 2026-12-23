@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.wrapped.twa",
+      "sha256_cert_fingerprints": [
+        "CE:0C:47:69:CA:BE:04:94:02:28:CA:8B:09:84:56:E1:87:DA:21:E6:7E:58:BE:50:04:49:A2:CF:26:0B:A3:CB"
+      ]
+    }
+  }
+]
