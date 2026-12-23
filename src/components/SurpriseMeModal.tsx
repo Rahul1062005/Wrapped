@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import type { WrappedItem } from "@/lib/types";
 
@@ -22,6 +22,28 @@ interface SurpriseMeModalProps {
 
 type Stage = "loading" | "shuffling" | "risen" | "revealed" | "empty";
 
+interface DeckCardState {
+  item: WrappedItem;
+  id: string;
+  x: number;
+  y: number;
+  rotate: number;
+  scale: number;
+  zIndex: number;
+}
+
+const FAN_SLOTS = [
+  { x: -64, y: 18, rotate: -24, scale: 0.94 },
+  { x: -38, y: 7, rotate: -14, scale: 0.96 },
+  { x: -13, y: 1, rotate: -5, scale: 0.98 },
+  { x: 13, y: 1, rotate: 5, scale: 0.98 },
+  { x: 38, y: 7, rotate: 14, scale: 0.96 },
+  { x: 64, y: 18, rotate: 24, scale: 0.94 },
+];
+
+// Gradually decelerating shuffle intervals (fast -> noticeably slowing -> stop)
+const SHUFFLE_DELAYS = [110, 120, 135, 155, 180, 215, 260, 320, 400, 500];
+
 export function SurpriseMeModal({
   open,
   onClose,
@@ -32,9 +54,9 @@ export function SurpriseMeModal({
   const [filter, setFilter] = useState<"any" | "top-picks" | "high-rated">("any");
   const [allItems, setAllItems] = useState<WrappedItem[]>(currentYearItems);
   const [picked, setPicked] = useState<WrappedItem | null>(null);
-  const [deckPreview, setDeckPreview] = useState<WrappedItem[]>([]);
+  const [deck, setDeck] = useState<DeckCardState[]>([]);
+  const [stepDuration, setStepDuration] = useState(120);
   const [stage, setStage] = useState<Stage>("loading");
-  const [shuffleKey, setShuffleKey] = useState(0);
   const timersRef = useRef<number[]>([]);
 
   useBodyScrollLock(open);
@@ -69,7 +91,7 @@ export function SurpriseMeModal({
       const pool = getPool(sourceList, nextScope, nextFilter);
       if (pool.length === 0) {
         setPicked(null);
-        setDeckPreview([]);
+        setDeck([]);
         setStage("empty");
         return;
       }
@@ -78,24 +100,71 @@ export function SurpriseMeModal({
         pool.length > 1 && avoidId ? pool.filter((i) => i.id !== avoidId) : pool;
       const choice = candidates[Math.floor(Math.random() * candidates.length)];
 
-      // Build a 6-card visual deck (repeating safely if archive has few titles)
-      const visualDeck: WrappedItem[] = [];
-      for (let i = 0; i < 6; i++) {
-        visualDeck.push(pool[(i + Math.floor(Math.random() * pool.length)) % pool.length]);
-      }
+      // Create 6-card visual deck
+      const baseDeck: DeckCardState[] = Array.from({ length: 6 }, (_, idx) => {
+        const slot = FAN_SLOTS[idx];
+        return {
+          item: pool[(idx + Math.floor(Math.random() * pool.length)) % pool.length],
+          id: `card-${idx}`,
+          x: slot.x,
+          y: slot.y,
+          rotate: slot.rotate,
+          scale: slot.scale,
+          zIndex: idx,
+        };
+      });
 
       setPicked(choice);
-      setDeckPreview(visualDeck);
-      setShuffleKey((k) => k + 1);
+      setDeck(baseDeck);
+      setStepDuration(SHUFFLE_DELAYS[0]);
       setStage("shuffling");
 
-      const t1 = window.setTimeout(() => {
+      // Schedule decelerating riffle steps
+      let elapsed = 0;
+      SHUFFLE_DELAYS.forEach((delay, stepIdx) => {
+        const t = window.setTimeout(() => {
+          setStepDuration(delay);
+          const isFinal = stepIdx === SHUFFLE_DELAYS.length - 1;
+          setDeck((prev) =>
+            prev.map((card, idx) => {
+              if (isFinal) {
+                const slot = FAN_SLOTS[idx];
+                return {
+                  ...card,
+                  x: slot.x,
+                  y: slot.y,
+                  rotate: slot.rotate,
+                  scale: slot.scale,
+                  zIndex: idx,
+                };
+              }
+              // Intensity naturally tapers off as shuffle slows down
+              const energy = Math.max(0.2, 1 - stepIdx / SHUFFLE_DELAYS.length);
+              const splitSide = (idx + stepIdx) % 2 === 0 ? -1 : 1;
+              const spread = (46 + Math.random() * 54) * energy;
+              return {
+                ...card,
+                x: splitSide * spread,
+                y: (Math.random() * 24 - 18) * energy,
+                rotate: (splitSide * (12 + Math.random() * 18)) * energy,
+                scale: 0.94 + Math.random() * 0.08 * energy,
+                zIndex: Math.floor(Math.random() * 6),
+              };
+            })
+          );
+        }, elapsed);
+        timersRef.current.push(t);
+        elapsed += delay;
+      });
+
+      // Pause briefly on stopped fan, then rise drawn card, then flip 3D
+      const riseTimer = window.setTimeout(() => {
         setStage("risen");
-      }, 920);
-      const t2 = window.setTimeout(() => {
+      }, elapsed + 380);
+      const flipTimer = window.setTimeout(() => {
         setStage("revealed");
-      }, 1260);
-      timersRef.current.push(t1, t2);
+      }, elapsed + 820);
+      timersRef.current.push(riseTimer, flipTimer);
     },
     [clearTimers, getPool]
   );
@@ -135,20 +204,6 @@ export function SurpriseMeModal({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
-
-  const deckCards = useMemo(() => {
-    const angles = [-24, -14, -5, 5, 14, 24];
-    const offsetsX = [-56, -34, -12, 12, 34, 56];
-    const offsetsY = [16, 6, 0, 0, 6, 16];
-    return deckPreview.map((item, idx) => ({
-      item,
-      idx,
-      angle: angles[idx] ?? 0,
-      x: offsetsX[idx] ?? 0,
-      y: offsetsY[idx] ?? 0,
-      isLeft: idx < 3,
-    }));
-  }, [deckPreview]);
 
   if (!open) return null;
 
@@ -247,59 +302,51 @@ export function SurpriseMeModal({
               No titles match this filter yet. Switch to &ldquo;Any&rdquo; or add more titles!
             </div>
           ) : (
-            <div className="relative flex min-h-[290px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/70 py-6">
+            <div className="relative flex min-h-[296px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/70 py-6">
               {/* Ambient accent spotlight */}
               <div
                 aria-hidden="true"
-                className={`pointer-events-none absolute h-56 w-56 rounded-full blur-3xl transition-opacity duration-500 ${
+                className={`pointer-events-none absolute h-56 w-56 rounded-full blur-3xl transition-opacity duration-700 ${
                   isRevealed ? "opacity-35" : "opacity-15"
                 }`}
                 style={{ backgroundColor: "var(--accent)" }}
               />
 
-              {/* Background fan deck of cards */}
+              {/* Background fan deck of cards (fast -> slowing -> resting) */}
               <div
-                key={`deck-${shuffleKey}`}
                 className={`pointer-events-none absolute inset-0 flex items-center justify-center transition-all duration-500 ${
                   isRevealed
-                    ? "scale-95 opacity-25 blur-[1px]"
+                    ? "scale-95 opacity-20 blur-[1px]"
                     : stage === "risen"
                     ? "scale-95 opacity-45"
                     : "opacity-100"
                 }`}
               >
-                {deckCards.map(({ item, idx, angle, x, y, isLeft }) => (
+                {deck.map((card) => (
                   <div
-                    key={`${item.id}-${idx}`}
-                    className={`absolute h-48 w-32 overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl transition-all duration-500 ${
-                      isShuffling
-                        ? isLeft
-                          ? "animate-shuffle-left"
-                          : "animate-shuffle-right"
-                        : ""
-                    }`}
+                    key={card.id}
+                    className="absolute h-48 w-32 overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl"
                     style={{
-                      zIndex: idx,
-                      animationDelay: `${idx * 70}ms`,
-                      transform:
-                        isShuffling
-                          ? undefined
-                          : `translate(${x * (isRevealed ? 1.5 : 1)}px, ${
-                              y + (isRevealed ? 14 : 0)
-                            }px) rotate(${angle * (isRevealed ? 1.25 : 1)}deg) scale(${
-                              isRevealed ? 0.88 : 0.96
-                            })`,
+                      zIndex: card.zIndex,
+                      transitionProperty: "transform, opacity",
+                      transitionDuration: `${isRevealed ? 550 : stepDuration}ms`,
+                      transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+                      transform: `translate(${card.x * (isRevealed ? 1.5 : 1)}px, ${
+                        card.y + (isRevealed ? 14 : 0)
+                      }px) rotate(${card.rotate * (isRevealed ? 1.2 : 1)}deg) scale(${
+                        isRevealed ? 0.88 : card.scale
+                      })`,
                     }}
                   >
-                    {item.posterUrl ? (
+                    {card.item.posterUrl ? (
                       <img
-                        src={item.posterUrl}
+                        src={card.item.posterUrl}
                         alt=""
-                        className="h-full w-full object-cover opacity-80"
+                        className="h-full w-full object-cover opacity-85"
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[var(--bg-elevated)] to-[var(--bg-card)] p-2 text-center font-editorial text-xs text-[var(--text-muted)]">
-                        {item.title}
+                        {card.item.title}
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
@@ -321,7 +368,7 @@ export function SurpriseMeModal({
                         isRevealed ? "card-3d-flipped" : ""
                       }`}
                     >
-                      {/* Card Back (Wrapped Emblem) */}
+                      {/* Card Back */}
                       <div
                         className="card-face absolute inset-0 flex flex-col items-center justify-center rounded-xl border-2 bg-gradient-to-br from-[#231d19] via-[#171310] to-[#261f1a] p-4 shadow-[0_20px_50px_rgba(0,0,0,0.65)]"
                         style={{ borderColor: "var(--accent)" }}
@@ -346,7 +393,7 @@ export function SurpriseMeModal({
                         </p>
                       </div>
 
-                      {/* Card Front (Chosen Poster) */}
+                      {/* Card Front */}
                       <div
                         className={`card-face card-face-front absolute inset-0 overflow-hidden rounded-xl border-2 bg-[var(--bg-card)] shadow-[0_24px_60px_rgba(0,0,0,0.75)] ${
                           picked.isTopPick ? "border-amber-400" : ""
@@ -389,7 +436,7 @@ export function SurpriseMeModal({
               {/* Status caption during shuffle */}
               {isShuffling && (
                 <p className="font-mono-label relative z-30 mt-52 rounded-full border border-[var(--border-subtle)] bg-black/65 px-3.5 py-1 text-[10px] tracking-[0.2em] text-[var(--accent)] uppercase backdrop-blur-xs">
-                  Shuffling deck...
+                  {stepDuration >= 320 ? "Slowing down..." : "Shuffling deck..."}
                 </p>
               )}
             </div>
