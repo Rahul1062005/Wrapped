@@ -1053,8 +1053,8 @@ async function fetchAnilistDetails(
     }
 
     const ytId =
-      a.trailer?.site?.toLowerCase() === "youtube" && a.trailer.id
-        ? a.trailer.id
+      a.trailer?.site?.toLowerCase() === "youtube"
+        ? extractYoutubeId(a.trailer.id)
         : null;
 
     return {

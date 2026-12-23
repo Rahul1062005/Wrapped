@@ -57,9 +57,7 @@ export function SharedWrappedClient({
   const [activeCategory, setActiveCategory] = useState<CategoryId>(
     visibleCategories[0]?.id ?? "movies"
   );
-  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({
-    "best-of-year": true,
-  });
+  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
   const [selectedItem, setSelectedItem] = useState<PublicWrappedItem | null>(
     null
   );
@@ -192,7 +190,10 @@ export function SharedWrappedClient({
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setActiveCategory(cat.id)}
+                onClick={() => {
+                  setActiveCategory(cat.id);
+                  setExpandedMap({});
+                }}
                 className={`relative shrink-0 py-3.5 text-[13px] font-medium whitespace-nowrap transition sm:text-[15px] ${
                   active
                     ? "text-[var(--text-primary)]"
@@ -226,7 +227,10 @@ export function SharedWrappedClient({
               <button
                 type="button"
                 onClick={() => {
-                  if (nextCategoryMeta) setActiveCategory(nextCategoryMeta.id);
+                  if (nextCategoryMeta) {
+                    setActiveCategory(nextCategoryMeta.id);
+                    setExpandedMap({});
+                  }
                 }}
                 title={
                   nextCategoryMeta

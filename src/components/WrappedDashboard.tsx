@@ -51,9 +51,7 @@ export function WrappedDashboard({
   const [activeCategory, setActiveCategory] = useState<CategoryId>(
     visibleCategories[0]?.id ?? "movies"
   );
-  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({
-    "best-of-year": true,
-  });
+  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
@@ -114,6 +112,7 @@ export function WrappedDashboard({
   async function handleSwitchYear(year: number) {
     setYearMenuOpen(false);
     setActiveYear(year);
+    setExpandedMap({});
     await handleUpdateUser({ activeYear: year });
 
     const res = await fetch(`/api/auth/me?year=${year}`);
@@ -139,6 +138,7 @@ export function WrappedDashboard({
       if (data.user) {
         setUser(data.user);
         setActiveYear(parsed);
+        setExpandedMap({});
         setNewYearInput("");
         setYearMenuOpen(false);
         const meRes = await fetch(`/api/auth/me?year=${parsed}`);
@@ -329,7 +329,10 @@ export function WrappedDashboard({
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setActiveCategory(cat.id)}
+                onClick={() => {
+                  setActiveCategory(cat.id);
+                  setExpandedMap({});
+                }}
                 className={`relative shrink-0 py-3.5 text-[13px] font-medium whitespace-nowrap transition sm:text-[15px] ${
                   active
                     ? "text-[var(--text-primary)]"
@@ -364,7 +367,10 @@ export function WrappedDashboard({
               <button
                 type="button"
                 onClick={() => {
-                  if (nextCategoryMeta) setActiveCategory(nextCategoryMeta.id);
+                  if (nextCategoryMeta) {
+                    setActiveCategory(nextCategoryMeta.id);
+                    setExpandedMap({});
+                  }
                 }}
                 title={
                   nextCategoryMeta ? `Next: ${nextCategoryMeta.label}` : undefined
