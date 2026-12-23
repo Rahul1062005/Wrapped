@@ -37,6 +37,7 @@ import type {
   WrappedItem,
 } from "@/lib/types";
 import { PushNotificationsCard } from "./PushNotificationsCard";
+import { SettingsDrawer } from "./SettingsDrawer";
 import { ShareModal } from "./ShareModal";
 import { StatsModal } from "./StatsModal";
 
@@ -139,6 +140,7 @@ export function ProfileHubClient({
   const [copiedLink, setCopiedLink] = useState(false);
   const [statsYear, setStatsYear] = useState<number | null>(null);
   const [shareYear, setShareYear] = useState<number | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -575,6 +577,17 @@ export function ProfileHubClient({
             <ExternalLink className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span className="hidden sm:inline">Public View</span>
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Open settings"
+            title="Settings"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] sm:px-3"
+          >
+            <Settings className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="hidden sm:inline">Settings</span>
+          </button>
         </div>
       </header>
 
@@ -1819,6 +1832,41 @@ export function ProfileHubClient({
               setIsPublic(data.user.isPublic);
             }
           }
+        }}
+      />
+
+      {/* Settings Drawer (moved here from main dashboard header) */}
+      <SettingsDrawer
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        user={user}
+        activeYear={user.activeYear}
+        activeCategory={user.preferences.visibleCategories[0] ?? "movies"}
+        onUpdateUser={async (updates) => {
+          const res = await fetch("/api/user/preferences", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(updates),
+          });
+          const data = (await res.json()) as { user?: SafeUser; error?: string };
+          if (!res.ok) return data.error || "Could not save changes.";
+          if (data.user) {
+            setUser(data.user);
+            setNameInput(data.user.displayName);
+            setHandleInput(data.user.handle);
+            setBioInput(data.user.bio ?? "");
+            setIsPublic(data.user.isPublic);
+          }
+          router.refresh();
+          return null;
+        }}
+        onLogout={async () => {
+          await fetch("/api/auth/logout", { method: "POST" });
+          router.push("/");
+          router.refresh();
+        }}
+        onDataImported={async () => {
+          router.refresh();
         }}
       />
     </div>

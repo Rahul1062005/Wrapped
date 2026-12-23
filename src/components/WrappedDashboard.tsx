@@ -6,7 +6,6 @@ import {
   Dices,
   Plus,
   Search,
-  Settings,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -28,13 +27,12 @@ import { AddTitleModal } from "./AddTitleModal";
 import { CompareYearsModal } from "./CompareYearsModal";
 import { LongArrow } from "./LongArrow";
 import { SectionBanner } from "./SectionBanner";
-import { SettingsDrawer } from "./SettingsDrawer";
 import { SurpriseMeModal } from "./SurpriseMeModal";
 
 interface WrappedDashboardProps {
   initialUser: SafeUser;
   initialItems: WrappedItem[];
-  onLoggedOut: () => void;
+  onLoggedOut?: () => void;
 }
 
 type SortMode = "rank" | "rating" | "newest" | "release" | "title";
@@ -43,7 +41,6 @@ type FilterMode = "all" | "top-picks" | "rewatches";
 export function WrappedDashboard({
   initialUser,
   initialItems,
-  onLoggedOut,
 }: WrappedDashboardProps) {
   const [user, setUser] = useState<SafeUser>(initialUser);
   const [items, setItems] = useState<WrappedItem[]>(initialItems);
@@ -61,7 +58,6 @@ export function WrappedDashboard({
     visibleCategories[0]?.id ?? "movies"
   );
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [surpriseOpen, setSurpriseOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -236,7 +232,6 @@ export function WrappedDashboard({
   // Quick keyboard shortcuts: "/" focuses search, ArrowLeft/ArrowRight switch categories
   useEffect(() => {
     const anyModalOpen =
-      settingsOpen ||
       compareOpen ||
       surpriseOpen ||
       Boolean(addModalSection);
@@ -273,7 +268,6 @@ export function WrappedDashboard({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
-    settingsOpen,
     compareOpen,
     surpriseOpen,
     addModalSection,
@@ -344,11 +338,6 @@ export function WrappedDashboard({
         orderedIds,
       }),
     });
-  }
-
-  async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    onLoggedOut();
   }
 
   const activeCategoryMeta = getCategoryMeta(activeCategory);
@@ -485,44 +474,6 @@ export function WrappedDashboard({
             <Dices className="h-3.5 w-3.5 text-[var(--accent)]" />
           </button>
 
-          {/* Profile / Friends / Messages Link */}
-          <Link
-            href={unreadCount > 0 ? "/profile?tab=messages" : "/profile"}
-            aria-label="Open profile, friends, and messages"
-            title="Profile, Friends & Messages"
-            className="relative inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:px-3"
-          >
-            <span
-              className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-md text-[10px] font-bold uppercase"
-              style={{
-                backgroundColor: "var(--accent-soft)",
-                color: "var(--accent)",
-              }}
-            >
-              {user.avatarUrl ? (
-                <img
-                  src={user.avatarUrl}
-                  alt={user.displayName}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                user.displayName.slice(0, 1)
-              )}
-            </span>
-            <span className="hidden lg:inline">Profile</span>
-            {unreadCount > 0 && (
-              <span
-                className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold shadow"
-                style={{
-                  backgroundColor: "var(--accent)",
-                  color: "var(--accent-contrast)",
-                }}
-              >
-                {unreadCount}
-              </span>
-            )}
-          </Link>
-
           {/* Compare Years Button */}
           <button
             type="button"
@@ -608,15 +559,43 @@ export function WrappedDashboard({
             )}
           </div>
 
-          {/* Settings Gear */}
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Open settings"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          {/* Profile / Friends / Messages Link (in place of Settings) */}
+          <Link
+            href={unreadCount > 0 ? "/profile?tab=messages" : "/profile"}
+            aria-label="Open profile, friends, messages, and settings"
+            title="Profile, Friends, Messages & Settings"
+            className="relative inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:px-3"
           >
-            <Settings className="h-4 w-4" />
-          </button>
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md text-[11px] font-bold uppercase"
+              style={{
+                backgroundColor: "var(--accent-soft)",
+                color: "var(--accent)",
+              }}
+            >
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.displayName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                user.displayName.slice(0, 1)
+              )}
+            </span>
+            <span className="hidden lg:inline">Profile</span>
+            {unreadCount > 0 && (
+              <span
+                className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold shadow"
+                style={{
+                  backgroundColor: "var(--accent)",
+                  color: "var(--accent-contrast)",
+                }}
+              >
+                {unreadCount}
+              </span>
+            )}
+          </Link>
         </div>
       </header>
 
@@ -851,18 +830,6 @@ export function WrappedDashboard({
           <span>{visibleCategories.map((c) => c.label).join(" · ")}</span>
         </div>
       </footer>
-
-      {/* Settings Drawer */}
-      <SettingsDrawer
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        user={user}
-        activeYear={activeYear}
-        activeCategory={activeCategory}
-        onUpdateUser={handleUpdateUser}
-        onLogout={handleLogout}
-        onDataImported={() => refreshCurrentYear(activeYear)}
-      />
 
       {/* Surprise Me Random Pick Modal */}
       <SurpriseMeModal
