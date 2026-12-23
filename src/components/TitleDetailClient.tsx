@@ -21,6 +21,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { getAllSections, getCategoryMeta } from "@/lib/catalog";
 import type { SafeUser, SectionKey, WrappedItem } from "@/lib/types";
 
@@ -53,6 +54,8 @@ export function TitleDetailClient({
   const [updatingMeta, setUpdatingMeta] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  useBodyScrollLock(theaterOpen);
 
   // Sync user's saved theme palette & light/dark mode
   useEffect(() => {
@@ -734,8 +737,10 @@ export function TitleDetailClient({
       {theaterOpen && item.trailerYoutubeId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
           <div
-            className="fixed inset-0 bg-black/85 backdrop-blur-sm"
+            className="fixed inset-0 touch-none bg-black/85 backdrop-blur-sm"
             onClick={() => setTheaterOpen(false)}
+            onWheel={(e) => e.preventDefault()}
+            onTouchMove={(e) => e.preventDefault()}
           />
           <div className="relative z-10 w-full max-w-4xl overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">

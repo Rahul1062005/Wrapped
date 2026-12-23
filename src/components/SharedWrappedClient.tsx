@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   CATEGORIES,
   getAllSections,
@@ -67,6 +68,8 @@ export function SharedWrappedClient({
   );
   const [showTrailer, setShowTrailer] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+
+  useBodyScrollLock(Boolean(selectedItem) || statsOpen);
 
   // Apply owner's saved theme palette & appearance mode
   useEffect(() => {
@@ -343,11 +346,13 @@ export function SharedWrappedClient({
       {selectedItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
           <div
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+            className="fixed inset-0 touch-none bg-black/80 backdrop-blur-sm"
             onClick={() => {
               setShowTrailer(false);
               setSelectedItem(null);
             }}
+            onWheel={(e) => e.preventDefault()}
+            onTouchMove={(e) => e.preventDefault()}
           />
 
           <div className="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xl">
@@ -396,7 +401,7 @@ export function SharedWrappedClient({
               </button>
             </div>
 
-            <div className="no-scrollbar overflow-y-auto p-5 sm:p-7">
+            <div className="no-scrollbar overflow-y-auto overscroll-contain p-5 sm:p-7">
               <div className="grid gap-6 sm:grid-cols-12 sm:gap-8">
                 <div className="sm:col-span-4">
                   <div className="aspect-[2/3] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-lg">

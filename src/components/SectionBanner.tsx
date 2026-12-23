@@ -22,6 +22,7 @@ interface SectionBannerProps {
   canReorder?: boolean;
   showRank?: boolean;
   onReorder?: (orderedIds: string[]) => void;
+  onBeforeNavigate?: () => void;
 }
 
 const COLOR_STYLES: Record<
@@ -110,6 +111,7 @@ export function SectionBanner({
   canReorder = false,
   showRank = false,
   onReorder,
+  onBeforeNavigate,
 }: SectionBannerProps) {
   const palette = COLOR_STYLES[section.color] ?? COLOR_STYLES.blue;
   const title = section.getTitle(year);
@@ -367,6 +369,7 @@ export function SectionBanner({
                     ) : (
                       <Link
                         href={`/title/${item.id}`}
+                        onClick={() => onBeforeNavigate?.()}
                         className="group flex flex-col"
                       >
                         {cardVisual}

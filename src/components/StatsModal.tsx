@@ -2,6 +2,7 @@
 
 import { BarChart3, Crown, Download, Repeat, Star, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { CATEGORIES, THEME_PALETTES } from "@/lib/catalog";
 import type { PublicWrappedItem, ThemePalette, WrappedItem } from "@/lib/types";
 
@@ -25,6 +26,8 @@ export function StatsModal({
   items,
 }: StatsModalProps) {
   const [downloading, setDownloading] = useState(false);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -281,8 +284,10 @@ export function StatsModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
       <div
-        className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+        className="fixed inset-0 touch-none bg-black/75 backdrop-blur-xs"
         onClick={onClose}
+        onWheel={(e) => e.preventDefault()}
+        onTouchMove={(e) => e.preventDefault()}
       />
 
       <div className="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xl">
@@ -321,7 +326,7 @@ export function StatsModal({
           </div>
         </div>
 
-        <div className="no-scrollbar space-y-6 overflow-y-auto p-5 sm:p-6">
+        <div className="no-scrollbar space-y-6 overflow-y-auto overscroll-contain p-5 sm:p-6">
           {/* Headline KPIs */}
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/70 p-4">

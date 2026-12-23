@@ -2,6 +2,7 @@
 
 import { Film, Loader2, Plus, Repeat, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { type SectionMeta, getCategoryMeta } from "@/lib/catalog";
 import type {
   CategoryId,
@@ -45,6 +46,8 @@ export function AddTitleModal({
   const [manualPoster, setManualPoster] = useState("");
   const [manualTrailer, setManualTrailer] = useState("");
   const [manualSynopsis, setManualSynopsis] = useState("");
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -236,8 +239,10 @@ export function AddTitleModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
       <div
-        className="fixed inset-0 bg-black/70 backdrop-blur-xs"
+        className="fixed inset-0 touch-none bg-black/70 backdrop-blur-xs"
         onClick={onClose}
+        onWheel={(e) => e.preventDefault()}
+        onTouchMove={(e) => e.preventDefault()}
       />
 
       <div className="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xl">
@@ -306,7 +311,7 @@ export function AddTitleModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+        <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
           {error && (
             <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
               {error}

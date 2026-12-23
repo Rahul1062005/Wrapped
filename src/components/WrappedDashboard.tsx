@@ -77,20 +77,64 @@ export function WrappedDashboard({
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [sortMode, setSortMode] = useState<SortMode>("rank");
 
-  // Sync fresh data & optional ?category=...&section=... when returning from a detail page
+  // Restore exact category, open section tile & scroll position when returning from a detail page
+  // (works for both "Back to [Category]" button AND browser Back button)
   useEffect(() => {
+    const STORAGE_KEY = "wrapped_return_state";
     const params = new URLSearchParams(window.location.search);
     const catParam = params.get("category") as CategoryId | null;
     const sectionParam = params.get("section");
-    if (catParam && user.preferences.visibleCategories.includes(catParam)) {
-      setActiveCategory(catParam);
+
+    let saved: {
+      category?: CategoryId;
+      expandedMap?: Record<string, boolean>;
+      scrollY?: number;
+    } | null = null;
+    try {
+      const raw = window.sessionStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        saved = JSON.parse(raw) as {
+          category?: CategoryId;
+          expandedMap?: Record<string, boolean>;
+          scrollY?: number;
+        };
+        window.sessionStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      saved = null;
     }
-    if (sectionParam) {
+
+    const nextCategory =
+      catParam && user.preferences.visibleCategories.includes(catParam)
+        ? catParam
+        : saved?.category &&
+          user.preferences.visibleCategories.includes(saved.category)
+        ? saved.category
+        : null;
+
+    if (nextCategory) {
+      setActiveCategory(nextCategory);
+    }
+
+    if (saved?.expandedMap && Object.keys(saved.expandedMap).length > 0) {
+      setExpandedMap(
+        sectionParam
+          ? { ...saved.expandedMap, [sectionParam]: true }
+          : saved.expandedMap
+      );
+    } else if (sectionParam) {
       setExpandedMap({ [sectionParam]: true });
     }
+
     if (catParam || sectionParam) {
       window.history.replaceState({}, "", "/");
     }
+
+    const restoreScrollY =
+      typeof saved?.scrollY === "number" && saved.scrollY > 0
+        ? saved.scrollY
+        : null;
+
     // Always sync fresh items from DB (prevents stale Router Cache crowns/ratings)
     void fetch(`/api/auth/me?year=${activeYear}`)
       .then((res) => (res.ok ? res.json() : null))
@@ -98,9 +142,33 @@ export function WrappedDashboard({
         if (data?.user) setUser(data.user);
         if (data?.items) setItems(data.items);
       })
+      .finally(() => {
+        if (restoreScrollY !== null) {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              window.scrollTo({ top: restoreScrollY, behavior: "instant" });
+            });
+          });
+        }
+      })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function saveReturnState() {
+    try {
+      window.sessionStorage.setItem(
+        "wrapped_return_state",
+        JSON.stringify({
+          category: activeCategory,
+          expandedMap,
+          scrollY: window.scrollY,
+        })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   // Sync theme attributes to <html> whenever preferences change
   useEffect(() => {
@@ -660,6 +728,7 @@ export function WrappedDashboard({
                   onReorder={(orderedIds) =>
                     void handleReorderSection(sec.key, orderedIds)
                   }
+                  onBeforeNavigate={saveReturnState}
                   onToggle={() =>
                     setExpandedMap((prev) => ({
                       ...prev,

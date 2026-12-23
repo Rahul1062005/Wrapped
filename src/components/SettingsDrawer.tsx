@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   CATEGORIES,
   SECTIONS,
@@ -80,6 +81,8 @@ export function SettingsDrawer({
   const [importMode, setImportMode] = useState<"json" | "letterboxd">("json");
   const [importing, setImporting] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     setNameInput(user.displayName);
@@ -253,7 +256,9 @@ export function SettingsDrawer({
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
         onClick={onClose}
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+        onWheel={(e) => e.preventDefault()}
+        onTouchMove={(e) => e.preventDefault()}
+        className="fixed inset-0 touch-none bg-black/60 backdrop-blur-xs transition-opacity"
       />
 
       <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-primary)] shadow-2xl">
@@ -278,7 +283,7 @@ export function SettingsDrawer({
         </div>
 
         {/* Scrollable body */}
-        <div className="no-scrollbar flex-1 space-y-6 overflow-y-auto px-6 py-5">
+        <div className="no-scrollbar flex-1 space-y-6 overflow-y-auto overscroll-contain px-6 py-5">
           {/* Display Name */}
           <form onSubmit={handleSaveName}>
             <label className="font-mono-label mb-2 block text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
