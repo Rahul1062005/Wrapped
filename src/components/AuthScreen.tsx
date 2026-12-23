@@ -1,8 +1,19 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SafeUser } from "@/lib/types";
+
+const GOOGLE_AUTH_ERRORS: Record<string, string> = {
+  google_not_configured:
+    "Google Sign-In isn't set up yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to enable it — or use email/phone & password below.",
+  google_cancelled: "Google sign-in was cancelled. Try again anytime.",
+  google_state: "Google sign-in session expired. Please try again.",
+  google_token: "Could not verify with Google. Please try again.",
+  google_profile: "Could not load your Google profile. Please try again.",
+  google_email: "Your Google account email must be verified to sign in.",
+  google_failed: "Google sign-in failed. Please try again.",
+};
 
 interface AuthScreenProps {
   onSuccess: (user: SafeUser) => void;
@@ -51,6 +62,15 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("auth_error");
+    if (code && GOOGLE_AUTH_ERRORS[code]) {
+      setError(GOOGLE_AUTH_ERRORS[code]);
+      window.history.replaceState({}, "", "/");
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -261,6 +281,38 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                 ? "Use your email or phone number and password — no OTP needed."
                 : "Enter your email or phone number and password to continue."}
             </p>
+          </div>
+
+          {/* Continue with Google OAuth */}
+          <a
+            href="/api/auth/google"
+            className="mb-4 flex w-full items-center justify-center gap-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:bg-[var(--bg-hover)]"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.49 12.27c0-.8-.07-1.6-.21-2.36H12v4.47h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.73Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.87-3c-1.07.72-2.45 1.15-4.08 1.15-3.14 0-5.8-2.12-6.75-4.97H1.25v3.1A12 12 0 0 0 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.25 14.28A7.2 7.2 0 0 1 4.87 12c0-.79.14-1.56.38-2.28V6.62H1.25a12 12 0 0 0 0 10.76l4-3.1Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.18 15.24 0 12 0A12 12 0 0 0 1.25 6.62l4 3.1C6.2 6.89 8.86 4.77 12 4.77Z"
+              />
+            </svg>
+            Continue with Google
+          </a>
+
+          <div className="mb-4 flex items-center gap-3 text-[10px] font-medium tracking-[0.2em] text-[var(--text-muted)] uppercase">
+            <span className="h-px flex-1 bg-[var(--border-subtle)]" />
+            <span>or</span>
+            <span className="h-px flex-1 bg-[var(--border-subtle)]" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
