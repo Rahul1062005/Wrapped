@@ -72,6 +72,7 @@ export interface WrappedItem {
   trailerUrl?: string | null;
   isRewatch?: boolean;
   personalNote?: string;
+  memoryTag?: string;
   rating?: number | null;
   isTopPick?: boolean;
   sortOrder?: number;
@@ -118,12 +119,60 @@ export interface UserPreferences {
 export interface SafeUser {
   id: string;
   displayName: string;
-  identifier: string; // email or phone
+  handle: string;
+  bio?: string;
+  isPublic: boolean;
+  identifier: string; // email or phone (NEVER exposed publicly)
   identifierType: "email" | "phone";
   years: number[];
   activeYear: number;
   preferences: UserPreferences;
   createdAt: string;
+}
+
+export interface PublicProfileSummary {
+  id: string;
+  displayName: string;
+  handle: string;
+  bio?: string;
+  isPublic: boolean;
+  palette: ThemePalette;
+  appearance: AppearanceMode;
+  followersCount: number;
+  followingCount: number;
+  isFollowing?: boolean;
+  isSelf?: boolean;
+  totalItems?: number;
+}
+
+export interface FriendActivityItem {
+  id: string;
+  userHandle: string;
+  userDisplayName: string;
+  year: number;
+  category: CategoryId;
+  title: string;
+  releaseYear: string;
+  posterUrl: string | null;
+  rating?: number | null;
+  isTopPick?: boolean;
+  memoryTag?: string;
+  addedAt: string;
+}
+
+export interface DirectMessage {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  body: string;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface ConversationSummary {
+  user: PublicProfileSummary;
+  lastMessage: DirectMessage;
+  unreadCount: number;
 }
 
 export interface ShareLink {

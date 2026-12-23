@@ -4,13 +4,15 @@ import {
   ArrowLeftRight,
   BarChart3,
   Calendar,
+  Dices,
   Plus,
   Search,
   Settings,
   Share2,
+  Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CATEGORIES,
   type SectionMeta,
@@ -26,11 +28,13 @@ import type {
 } from "@/lib/types";
 import { AddTitleModal } from "./AddTitleModal";
 import { CompareYearsModal } from "./CompareYearsModal";
+import { FriendsModal } from "./FriendsModal";
 import { LongArrow } from "./LongArrow";
 import { SectionBanner } from "./SectionBanner";
 import { SettingsDrawer } from "./SettingsDrawer";
 import { ShareModal } from "./ShareModal";
 import { StatsModal } from "./StatsModal";
+import { SurpriseMeModal } from "./SurpriseMeModal";
 
 interface WrappedDashboardProps {
   initialUser: SafeUser;
@@ -66,7 +70,11 @@ export function WrappedDashboard({
   const [shareOpen, setShareOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [surpriseOpen, setSurpriseOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [newYearInput, setNewYearInput] = useState("");
   const [addModalSection, setAddModalSection] =
     useState<SectionMeta | null>(null);
@@ -198,29 +206,91 @@ export function WrappedDashboard({
 
   async function handleUpdateUser(updates: {
     displayName?: string;
+    handle?: string;
+    bio?: string | null;
+    isPublic?: boolean;
     activeYear?: number;
     preferences?: Partial<UserPreferences>;
-  }) {
-    setUser((prev) => ({
-      ...prev,
-      ...(updates.displayName ? { displayName: updates.displayName } : {}),
-      ...(updates.activeYear ? { activeYear: updates.activeYear } : {}),
-      preferences: updates.preferences
-        ? { ...prev.preferences, ...updates.preferences }
-        : prev.preferences,
-    }));
-
+  }): Promise<string | null> {
     const res = await fetch("/api/user/preferences", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(updates),
     });
 
-    if (res.ok) {
-      const data = (await res.json()) as { user?: SafeUser };
-      if (data.user) setUser(data.user);
+    const data = (await res.json()) as { user?: SafeUser; error?: string };
+    if (!res.ok) {
+      return data.error || "Could not save changes.";
     }
+    if (data.user) setUser(data.user);
+    return null;
   }
+
+  // Load unread message count on mount
+  useEffect(() => {
+    fetch("/api/friends?mode=unread")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { unreadCount?: number } | null) => {
+        if (d && typeof d.unreadCount === "number") {
+          setUnreadCount(d.unreadCount);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Quick keyboard shortcuts: "/" focuses search, ArrowLeft/ArrowRight switch categories
+  useEffect(() => {
+    const anyModalOpen =
+      settingsOpen ||
+      shareOpen ||
+      statsOpen ||
+      compareOpen ||
+      surpriseOpen ||
+      friendsOpen ||
+      Boolean(addModalSection);
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (anyModalOpen) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+        return;
+      }
+
+      if (e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      if (visibleCategories.length > 1 && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+        const idx = visibleCategories.findIndex((c) => c.id === activeCategory);
+        const delta = e.key === "ArrowRight" ? 1 : -1;
+        const next =
+          visibleCategories[
+            (idx + delta + visibleCategories.length) % visibleCategories.length
+          ];
+        if (next) {
+          setActiveCategory(next.id);
+          setExpandedMap({});
+          setGenreFilter("all");
+        }
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    settingsOpen,
+    shareOpen,
+    statsOpen,
+    compareOpen,
+    surpriseOpen,
+    friendsOpen,
+    addModalSection,
+    visibleCategories,
+    activeCategory,
+  ]);
 
   async function handleSwitchYear(year: number) {
     setYearMenuOpen(false);
@@ -403,6 +473,40 @@ export function WrappedDashboard({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Surprise Me Button */}
+          <button
+            type="button"
+            onClick={() => setSurpriseOpen(true)}
+            aria-label="Surprise me random pick"
+            title="Surprise Me — Random Pick"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          >
+            <Dices className="h-3.5 w-3.5 text-[var(--accent)]" />
+          </button>
+
+          {/* Friends & Messages Button */}
+          <button
+            type="button"
+            onClick={() => setFriendsOpen(true)}
+            aria-label="Open friends and messages"
+            title="Friends, Activity & Messages"
+            className="relative inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:px-3"
+          >
+            <Users className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="hidden lg:inline">Friends</span>
+            {unreadCount > 0 && (
+              <span
+                className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold shadow"
+                style={{
+                  backgroundColor: "var(--accent)",
+                  color: "var(--accent-contrast)",
+                }}
+              >
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
           {/* Stats Button */}
           <button
             type="button"
@@ -637,10 +741,11 @@ export function WrappedDashboard({
                   <div className="relative min-w-[170px] flex-1 sm:max-w-[240px]">
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
                     <input
+                      ref={searchInputRef}
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={`Filter ${activeCategoryMeta.label.toLowerCase()}...`}
+                      placeholder={`Filter ${activeCategoryMeta.label.toLowerCase()}... (/)`}
                       className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 pr-7 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
                     />
                     {searchQuery && (
@@ -772,7 +877,28 @@ export function WrappedDashboard({
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         displayName={user.displayName}
+        handle={user.handle}
+        isPublic={user.isPublic}
         year={activeYear}
+        onTogglePublic={async (next) => {
+          await handleUpdateUser({ isPublic: next });
+        }}
+      />
+
+      {/* Surprise Me Random Pick Modal */}
+      <SurpriseMeModal
+        open={surpriseOpen}
+        onClose={() => setSurpriseOpen(false)}
+        activeYear={activeYear}
+        currentYearItems={items}
+      />
+
+      {/* Friends & Direct Messages Modal */}
+      <FriendsModal
+        open={friendsOpen}
+        onClose={() => setFriendsOpen(false)}
+        currentUserId={user.id}
+        onUnreadChange={setUnreadCount}
       />
 
       {/* Stats & Story Card Modal */}

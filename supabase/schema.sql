@@ -5,6 +5,9 @@
 create table if not exists public.wrapped_users (
   id uuid primary key,
   display_name text not null,
+  handle text unique,
+  bio text,
+  is_public boolean not null default true,
   identifier text not null unique,
   identifier_type text not null check (identifier_type in ('email', 'phone')),
   password_hash text not null,
@@ -36,6 +39,7 @@ create table if not exists public.wrapped_items (
   trailer_url text,
   is_rewatch boolean not null default false,
   personal_note text,
+  memory_tag text,
   rating numeric(3,1) check (rating is null or (rating >= 0 and rating <= 10)),
   is_top_pick boolean not null default false,
   sort_order integer not null default 0,
@@ -58,8 +62,38 @@ create table if not exists public.wrapped_share_links (
   unique (user_id, year)
 );
 
+create table if not exists public.wrapped_follows (
+  follower_id uuid not null references public.wrapped_users(id) on delete cascade,
+  following_id uuid not null references public.wrapped_users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, following_id),
+  check (follower_id <> following_id)
+);
+
+create index if not exists idx_wrapped_follows_following
+  on public.wrapped_follows (following_id);
+
+create table if not exists public.wrapped_messages (
+  id uuid primary key,
+  sender_id uuid not null references public.wrapped_users(id) on delete cascade,
+  recipient_id uuid not null references public.wrapped_users(id) on delete cascade,
+  body text not null,
+  read_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (sender_id <> recipient_id),
+  check (char_length(body) between 1 and 2000)
+);
+
+create index if not exists idx_wrapped_messages_pair
+  on public.wrapped_messages (sender_id, recipient_id, created_at);
+
+create index if not exists idx_wrapped_messages_recipient_unread
+  on public.wrapped_messages (recipient_id, read_at) where read_at is null;
+
 -- Enable Row Level Security with no public policies so only the server-side
 -- service role key can read/write directly.
 alter table public.wrapped_users enable row level security;
 alter table public.wrapped_items enable row level security;
 alter table public.wrapped_share_links enable row level security;
+alter table public.wrapped_follows enable row level security;
+alter table public.wrapped_messages enable row level security;

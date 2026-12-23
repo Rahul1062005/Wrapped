@@ -35,6 +35,11 @@ A personal, multi-user **Year-in-Review Media Archive** across **Movies, Series,
   - **Custom Sections & Rename** (default section renaming + custom colored lists)
   - **Multi-Year Comparison** modal (`Stats`, category bars, top picks side-by-side)
   - **Import / Export Backup** (JSON backup, CSV spreadsheet, and Letterboxd CSV movies import)
+  - **Watched With / Memory Tag** (preset chips + custom memory tag per title)
+  - **Quick Keyboard Shortcuts** (`/` search, `←`/`→` switch categories, `Esc` close modals)
+  - **Surprise Me / Random Pick** modal with year & rating/pick filters
+  - **Letterboxd-style Public Profile (`/u/[handle]`)** with `@handle`, bio, public/private toggle, All-Time Picks, year tabs, followers/following
+  - **Friends & Direct Messages** (search & follow friends, friend activity feed, and 1-on-1 DMs with unread badge)
 
 - **Phase 4 — Cross-Platform Packaging (Windows, macOS & Android)** *(Documented)*
   - See [`docs/PACKAGING.md`](docs/PACKAGING.md) for Tauri / Electron desktop builds and Capacitor Android `.apk` setup

@@ -48,6 +48,7 @@ export async function POST(request: Request) {
       trailerUrl?: string | null;
       isRewatch?: boolean;
       personalNote?: string;
+      memoryTag?: string;
       rating?: number | null;
       isTopPick?: boolean;
     };
@@ -97,6 +98,7 @@ export async function POST(request: Request) {
       trailerUrl,
       isRewatch: Boolean(body.isRewatch),
       personalNote: body.personalNote?.trim() || undefined,
+      memoryTag: body.memoryTag?.trim().slice(0, 80) || undefined,
       rating,
       isTopPick: Boolean(body.isTopPick),
     });

@@ -8,6 +8,7 @@ import {
   Globe,
   NotebookPen,
   Play,
+  Sparkles,
   Star,
   User,
   Users,
@@ -457,6 +458,13 @@ export function SharedWrappedClient({
                           </span>
                         ))}
                       </div>
+                    )}
+
+                    {selectedItem.memoryTag && (
+                      <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {selectedItem.memoryTag}
+                      </p>
                     )}
                   </div>
 

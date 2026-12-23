@@ -41,6 +41,7 @@ export async function PATCH(
     const body = (await request.json()) as {
       trailerUrl?: string | null;
       personalNote?: string;
+      memoryTag?: string | null;
       isRewatch?: boolean;
       section?: SectionKey;
       rating?: number | null;
@@ -65,6 +66,18 @@ export async function PATCH(
         );
       }
       updates.personalNote = body.personalNote.trim();
+    }
+    if (body.memoryTag !== undefined) {
+      if (body.memoryTag === null) {
+        updates.memoryTag = "";
+      } else if (typeof body.memoryTag === "string") {
+        updates.memoryTag = body.memoryTag.trim().slice(0, 80);
+      } else {
+        return NextResponse.json(
+          { error: "Invalid memory tag." },
+          { status: 400 }
+        );
+      }
     }
     if (body.isRewatch !== undefined) {
       if (typeof body.isRewatch !== "boolean") {

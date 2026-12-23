@@ -12,6 +12,7 @@ import {
   NotebookPen,
   Play,
   Repeat,
+  Sparkles,
   Star,
   Trash2,
   User,
@@ -49,6 +50,7 @@ export function TitleDetailClient({
   const [trailerInput, setTrailerInput] = useState(initialItem.trailerUrl ?? "");
   const [savingTrailer, setSavingTrailer] = useState(false);
   const [noteInput, setNoteInput] = useState(initialItem.personalNote ?? "");
+  const [memoryInput, setMemoryInput] = useState(initialItem.memoryTag ?? "");
   const [savingNote, setSavingNote] = useState(false);
   const [noteSaved, setNoteSaved] = useState(false);
   const [updatingMeta, setUpdatingMeta] = useState(false);
@@ -182,6 +184,16 @@ export function TitleDetailClient({
         { isTopPick: !item.isTopPick },
         "Could not update Pick of the Year."
       );
+    } finally {
+      setUpdatingMeta(false);
+    }
+  }
+
+  async function handleSaveMemory(value: string) {
+    setMemoryInput(value);
+    setUpdatingMeta(true);
+    try {
+      await patchItem({ memoryTag: value }, "Could not save memory tag.");
     } finally {
       setUpdatingMeta(false);
     }
@@ -457,6 +469,58 @@ export function TitleDetailClient({
                     Clear
                   </button>
                 )}
+              </div>
+
+              {/* Watched With / Memory Tag */}
+              <div className="mt-4 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono-label inline-flex items-center gap-1 text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
+                    <Sparkles className="h-3 w-3 text-[var(--accent)]" />
+                    Memory
+                  </span>
+                  <input
+                    type="text"
+                    value={memoryInput}
+                    maxLength={80}
+                    onChange={(e) => setMemoryInput(e.target.value)}
+                    onBlur={() => {
+                      if (memoryInput.trim() !== (item.memoryTag ?? "")) {
+                        void handleSaveMemory(memoryInput.trim());
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    placeholder="e.g. In theatres with friends, Solo midnight watch..."
+                    className="min-w-[210px] flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "In theatres with friends",
+                    "Solo midnight watch",
+                    "With family",
+                    "Weekend binge",
+                  ].map((preset) => {
+                    const active = item.memoryTag === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => void handleSaveMemory(active ? "" : preset)}
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+                          active
+                            ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                            : "border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {actionError && (

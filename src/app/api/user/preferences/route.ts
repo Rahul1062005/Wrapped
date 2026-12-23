@@ -12,6 +12,9 @@ export async function PATCH(request: Request) {
   try {
     const body = (await request.json()) as {
       displayName?: string;
+      handle?: string;
+      bio?: string | null;
+      isPublic?: boolean;
       activeYear?: number;
       preferences?: Partial<UserPreferences>;
     };
@@ -22,7 +25,20 @@ export async function PATCH(request: Request) {
     }
 
     return NextResponse.json({ user: updated });
-  } catch {
+  } catch (err) {
+    const code = (err as Error).message;
+    if (code === "INVALID_HANDLE") {
+      return NextResponse.json(
+        { error: "Handle must be at least 3 letters, numbers, or underscores." },
+        { status: 400 }
+      );
+    }
+    if (code === "HANDLE_TAKEN") {
+      return NextResponse.json(
+        { error: "That @handle is already taken. Try another one." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: "Failed to save preferences." },
       { status: 500 }

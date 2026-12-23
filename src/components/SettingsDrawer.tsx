@@ -45,8 +45,11 @@ interface SettingsDrawerProps {
   activeCategory: CategoryId;
   onUpdateUser: (updates: {
     displayName?: string;
+    handle?: string;
+    bio?: string | null;
+    isPublic?: boolean;
     preferences?: Partial<UserPreferences>;
-  }) => Promise<void>;
+  }) => Promise<string | null | void>;
   onLogout: () => Promise<void>;
   onDataImported?: () => Promise<void>;
 }
@@ -62,6 +65,9 @@ export function SettingsDrawer({
   onDataImported,
 }: SettingsDrawerProps) {
   const [nameInput, setNameInput] = useState(user.displayName);
+  const [handleInput, setHandleInput] = useState(user.handle);
+  const [bioInput, setBioInput] = useState(user.bio ?? "");
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
 
   // Rename default section state
@@ -86,7 +92,9 @@ export function SettingsDrawer({
 
   useEffect(() => {
     setNameInput(user.displayName);
-  }, [user.displayName]);
+    setHandleInput(user.handle);
+    setBioInput(user.bio ?? "");
+  }, [user.displayName, user.handle, user.bio]);
 
   useEffect(() => {
     if (!open) return;
@@ -124,9 +132,20 @@ export function SettingsDrawer({
   async function handleSaveName(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = nameInput.trim();
-    if (!trimmed || trimmed === user.displayName) return;
+    if (!trimmed) return;
     setSavingName(true);
-    await onUpdateUser({ displayName: trimmed });
+    setProfileMsg(null);
+    const err = await onUpdateUser({
+      displayName: trimmed,
+      handle: handleInput.trim(),
+      bio: bioInput.trim(),
+    });
+    if (err) {
+      setProfileMsg(err);
+    } else {
+      setProfileMsg("Profile saved!");
+      setTimeout(() => setProfileMsg(null), 2000);
+    }
     setSavingName(false);
   }
 
@@ -284,29 +303,64 @@ export function SettingsDrawer({
 
         {/* Scrollable body */}
         <div className="no-scrollbar flex-1 space-y-6 overflow-y-auto overscroll-contain px-6 py-5">
-          {/* Display Name */}
-          <form onSubmit={handleSaveName}>
-            <label className="font-mono-label mb-2 block text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
-              WHAT WE CALL YOU
-            </label>
-            <div className="flex gap-2">
+          {/* Profile: Name, @handle, Bio */}
+          <form onSubmit={handleSaveName} className="space-y-3">
+            <div>
+              <label className="font-mono-label mb-1.5 block text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
+                WHAT WE CALL YOU
+              </label>
               <input
                 type="text"
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 maxLength={40}
-                className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
               />
+            </div>
+
+            <div>
+              <label className="font-mono-label mb-1.5 block text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
+                PUBLIC @HANDLE
+              </label>
+              <div className="flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 focus-within:border-[var(--accent)]">
+                <span className="text-xs text-[var(--text-muted)]">@</span>
+                <input
+                  type="text"
+                  value={handleInput}
+                  onChange={(e) => setHandleInput(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+                  maxLength={24}
+                  className="w-full bg-transparent py-2 pl-1 text-xs text-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                Your profile link: /u/{handleInput || user.handle}
+              </p>
+            </div>
+
+            <div>
+              <label className="font-mono-label mb-1.5 block text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
+                SHORT BIO
+              </label>
+              <input
+                type="text"
+                value={bioInput}
+                onChange={(e) => setBioInput(e.target.value)}
+                maxLength={120}
+                placeholder="e.g. Sci-fi movies, peak anime & Souls games."
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-[var(--accent)]">
+                {profileMsg ?? ""}
+              </span>
               <button
                 type="submit"
-                disabled={
-                  savingName ||
-                  !nameInput.trim() ||
-                  nameInput.trim() === user.displayName
-                }
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] disabled:opacity-40"
+                disabled={savingName || !nameInput.trim()}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] disabled:opacity-40"
               >
-                {savingName ? "Saving" : "Save"}
+                {savingName ? "Saving..." : "Save Profile"}
               </button>
             </div>
           </form>

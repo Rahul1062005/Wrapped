@@ -38,6 +38,9 @@ function getSupabaseConfig(): { url: string; serviceKey: string } | null {
 interface SupabaseUserRow {
   id: string;
   display_name: string;
+  handle: string | null;
+  bio: string | null;
+  is_public: boolean | null;
   identifier: string;
   identifier_type: "email" | "phone";
   password_hash: string;
@@ -69,6 +72,7 @@ interface SupabaseItemRow {
   trailer_url: string | null;
   is_rewatch: boolean;
   personal_note: string | null;
+  memory_tag: string | null;
   rating: number | null;
   is_top_pick: boolean;
   sort_order: number;
@@ -110,10 +114,28 @@ async function sbFetch<T>(
   return (text ? JSON.parse(text) : null) as T;
 }
 
+export function normalizeHandle(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^@+/, "")
+    .replace(/[^a-z0-9_]+/g, "");
+  return cleaned.slice(0, 24);
+}
+
+function makeDefaultHandle(displayName: string): string {
+  const base = normalizeHandle(displayName) || "user";
+  const padded = base.length < 3 ? `${base}user` : base;
+  return padded.slice(0, 20);
+}
+
 function mapUserRow(row: SupabaseUserRow): StoredUser {
   return {
     id: row.id,
     displayName: row.display_name,
+    handle: row.handle || makeDefaultHandle(row.display_name),
+    bio: row.bio ?? undefined,
+    isPublic: row.is_public !== false,
     identifier: row.identifier,
     identifierType: row.identifier_type,
     passwordHash: row.password_hash,
@@ -152,6 +174,7 @@ function mapItemRow(row: SupabaseItemRow): WrappedItem {
     trailerUrl: row.trailer_url,
     isRewatch: Boolean(row.is_rewatch),
     personalNote: row.personal_note ?? undefined,
+    memoryTag: row.memory_tag ?? undefined,
     rating: row.rating !== null && row.rating !== undefined ? Number(row.rating) : null,
     isTopPick: Boolean(row.is_top_pick),
     sortOrder: Number.isFinite(row.sort_order) ? Number(row.sort_order) : 0,
@@ -223,6 +246,8 @@ export function toSafeUser(user: StoredUser): SafeUser {
   const { passwordHash: _ignored, ...safe } = user;
   return {
     ...safe,
+    handle: safe.handle || makeDefaultHandle(safe.displayName),
+    isPublic: safe.isPublic !== false,
     preferences: {
       ...DEFAULT_PREFERENCES,
       ...safe.preferences,
@@ -287,6 +312,17 @@ export async function createUser(input: {
     const existing = await findUserByIdentifier(input.identifier);
     if (existing) throw new Error("ACCOUNT_EXISTS");
 
+    const baseHandle = makeDefaultHandle(input.displayName);
+    let handle = baseHandle;
+    for (let i = 2; i < 100; i++) {
+      const taken = await sbFetch<Array<{ id: string }>>(
+        sb,
+        `wrapped_users?handle=eq.${encodeURIComponent(handle)}&select=id&limit=1`
+      );
+      if (!taken?.length) break;
+      handle = `${baseHandle.slice(0, 16)}${i}`;
+    }
+
     const id = crypto.randomUUID();
     const rows = await sbFetch<SupabaseUserRow[]>(sb, "wrapped_users", {
       method: "POST",
@@ -294,6 +330,8 @@ export async function createUser(input: {
       body: JSON.stringify({
         id,
         display_name: input.displayName.trim(),
+        handle,
+        is_public: true,
         identifier: input.identifier,
         identifier_type: input.identifierType,
         password_hash: input.passwordHash,
@@ -311,9 +349,19 @@ export async function createUser(input: {
       throw new Error("ACCOUNT_EXISTS");
     }
 
+    const baseHandle = makeDefaultHandle(input.displayName);
+    let handle = baseHandle;
+    let suffix = 2;
+    while (db.users.some((u) => u.handle === handle)) {
+      handle = `${baseHandle.slice(0, 16)}${suffix}`;
+      suffix++;
+    }
+
     const user: StoredUser = {
       id: crypto.randomUUID(),
       displayName: input.displayName.trim(),
+      handle,
+      isPublic: true,
       identifier: input.identifier,
       identifierType: input.identifierType,
       passwordHash: input.passwordHash,
@@ -332,6 +380,9 @@ export async function updateUserPreferences(
   userId: string,
   updates: {
     displayName?: string;
+    handle?: string;
+    bio?: string | null;
+    isPublic?: boolean;
     activeYear?: number;
     preferences?: Partial<UserPreferences>;
   }
@@ -344,6 +395,24 @@ export async function updateUserPreferences(
     const patch: Record<string, unknown> = {};
     if (typeof updates.displayName === "string" && updates.displayName.trim()) {
       patch.display_name = updates.displayName.trim();
+    }
+    if (typeof updates.handle === "string") {
+      const nextHandle = normalizeHandle(updates.handle);
+      if (nextHandle.length < 3) throw new Error("INVALID_HANDLE");
+      if (nextHandle !== existing.handle) {
+        const taken = await sbFetch<Array<{ id: string }>>(
+          sb,
+          `wrapped_users?handle=eq.${encodeURIComponent(nextHandle)}&id=neq.${encodeURIComponent(userId)}&select=id&limit=1`
+        );
+        if (taken?.length) throw new Error("HANDLE_TAKEN");
+      }
+      patch.handle = nextHandle;
+    }
+    if (updates.bio !== undefined) {
+      patch.bio = updates.bio?.trim() || null;
+    }
+    if (typeof updates.isPublic === "boolean") {
+      patch.is_public = updates.isPublic;
     }
     if (typeof updates.activeYear === "number") {
       const years = existing.years.includes(updates.activeYear)
@@ -374,6 +443,20 @@ export async function updateUserPreferences(
 
     if (typeof updates.displayName === "string" && updates.displayName.trim()) {
       user.displayName = updates.displayName.trim();
+    }
+    if (typeof updates.handle === "string") {
+      const nextHandle = normalizeHandle(updates.handle);
+      if (nextHandle.length < 3) throw new Error("INVALID_HANDLE");
+      if (db.users.some((u) => u.id !== userId && u.handle === nextHandle)) {
+        throw new Error("HANDLE_TAKEN");
+      }
+      user.handle = nextHandle;
+    }
+    if (updates.bio !== undefined) {
+      user.bio = updates.bio?.trim() || undefined;
+    }
+    if (typeof updates.isPublic === "boolean") {
+      user.isPublic = updates.isPublic;
     }
 
     if (typeof updates.activeYear === "number") {
@@ -491,6 +574,7 @@ export async function addItemForUser(
         trailer_url: input.trailerUrl ?? null,
         is_rewatch: Boolean(input.isRewatch),
         personal_note: input.personalNote ?? null,
+        memory_tag: input.memoryTag ?? null,
         rating:
           typeof input.rating === "number" && Number.isFinite(input.rating)
             ? input.rating
@@ -605,6 +689,7 @@ export async function updateItemForUser(
       | "trailerYoutubeId"
       | "trailerUrl"
       | "personalNote"
+      | "memoryTag"
       | "isRewatch"
       | "section"
       | "rating"
@@ -638,6 +723,9 @@ export async function updateItemForUser(
     }
     if (updates.personalNote !== undefined) {
       patch.personal_note = updates.personalNote;
+    }
+    if (updates.memoryTag !== undefined) {
+      patch.memory_tag = updates.memoryTag || null;
     }
     if (updates.isRewatch !== undefined) {
       patch.is_rewatch = updates.isRewatch;
@@ -693,6 +781,9 @@ export async function updateItemForUser(
     }
     if (updates.personalNote !== undefined) {
       item.personalNote = updates.personalNote;
+    }
+    if (updates.memoryTag !== undefined) {
+      item.memoryTag = updates.memoryTag || undefined;
     }
     if (updates.isRewatch !== undefined) {
       item.isRewatch = updates.isRewatch;
