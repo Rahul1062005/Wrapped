@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
@@ -303,6 +304,34 @@ export function SettingsDrawer({
 
         {/* Scrollable body */}
         <div className="no-scrollbar flex-1 space-y-6 overflow-y-auto overscroll-contain px-6 py-5">
+          {/* Quick link to full Profile, Friends & Messages page */}
+          <Link
+            href="/profile"
+            onClick={onClose}
+            className="flex items-center justify-between gap-3 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)]/35 px-4 py-3 transition hover:border-[var(--accent)]"
+          >
+            <div className="flex items-center gap-3">
+              <span
+                className="font-editorial flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold"
+                style={{
+                  backgroundColor: "var(--accent)",
+                  color: "var(--accent-contrast)",
+                }}
+              >
+                {user.displayName.slice(0, 1).toUpperCase()}
+              </span>
+              <div>
+                <p className="text-xs font-semibold text-[var(--text-primary)]">
+                  {user.displayName} <span className="font-normal text-[var(--accent)]">@{user.handle}</span>
+                </p>
+                <p className="text-[10px] text-[var(--text-secondary)]">
+                  Open Profile, Friends &amp; Messages
+                </p>
+              </div>
+            </div>
+            <span className="text-xs font-semibold text-[var(--accent)]">→</span>
+          </Link>
+
           {/* Profile: Name, @handle, Bio */}
           <form onSubmit={handleSaveName} className="space-y-3">
             <div>

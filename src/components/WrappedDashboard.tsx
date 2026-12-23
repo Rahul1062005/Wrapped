@@ -9,9 +9,9 @@ import {
   Search,
   Settings,
   Share2,
-  Users,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CATEGORIES,
@@ -28,7 +28,6 @@ import type {
 } from "@/lib/types";
 import { AddTitleModal } from "./AddTitleModal";
 import { CompareYearsModal } from "./CompareYearsModal";
-import { FriendsModal } from "./FriendsModal";
 import { LongArrow } from "./LongArrow";
 import { SectionBanner } from "./SectionBanner";
 import { SettingsDrawer } from "./SettingsDrawer";
@@ -71,7 +70,6 @@ export function WrappedDashboard({
   const [statsOpen, setStatsOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [surpriseOpen, setSurpriseOpen] = useState(false);
-  const [friendsOpen, setFriendsOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -246,7 +244,6 @@ export function WrappedDashboard({
       statsOpen ||
       compareOpen ||
       surpriseOpen ||
-      friendsOpen ||
       Boolean(addModalSection);
 
     function onKeyDown(e: KeyboardEvent) {
@@ -286,7 +283,6 @@ export function WrappedDashboard({
     statsOpen,
     compareOpen,
     surpriseOpen,
-    friendsOpen,
     addModalSection,
     visibleCategories,
     activeCategory,
@@ -484,16 +480,23 @@ export function WrappedDashboard({
             <Dices className="h-3.5 w-3.5 text-[var(--accent)]" />
           </button>
 
-          {/* Friends & Messages Button */}
-          <button
-            type="button"
-            onClick={() => setFriendsOpen(true)}
-            aria-label="Open friends and messages"
-            title="Friends, Activity & Messages"
-            className="relative inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:px-3"
+          {/* Profile / Friends / Messages Link */}
+          <Link
+            href={unreadCount > 0 ? "/profile?tab=messages" : "/profile"}
+            aria-label="Open profile, friends, and messages"
+            title="Profile, Friends & Messages"
+            className="relative inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:px-3"
           >
-            <Users className="h-3.5 w-3.5 text-[var(--accent)]" />
-            <span className="hidden lg:inline">Friends</span>
+            <span
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-bold uppercase"
+              style={{
+                backgroundColor: "var(--accent-soft)",
+                color: "var(--accent)",
+              }}
+            >
+              {user.displayName.slice(0, 1)}
+            </span>
+            <span className="hidden lg:inline">Profile</span>
             {unreadCount > 0 && (
               <span
                 className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold shadow"
@@ -505,7 +508,7 @@ export function WrappedDashboard({
                 {unreadCount}
               </span>
             )}
-          </button>
+          </Link>
 
           {/* Stats Button */}
           <button
@@ -891,14 +894,6 @@ export function WrappedDashboard({
         onClose={() => setSurpriseOpen(false)}
         activeYear={activeYear}
         currentYearItems={items}
-      />
-
-      {/* Friends & Direct Messages Modal */}
-      <FriendsModal
-        open={friendsOpen}
-        onClose={() => setFriendsOpen(false)}
-        currentUserId={user.id}
-        onUnreadChange={setUnreadCount}
       />
 
       {/* Stats & Story Card Modal */}

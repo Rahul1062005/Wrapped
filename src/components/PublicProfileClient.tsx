@@ -165,10 +165,10 @@ export function PublicProfileClient({
             </button>
           )}
           <Link
-            href="/"
+            href={viewerUserId ? "/profile" : "/"}
             className="inline-flex h-9 items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
           >
-            {viewerUserId ? "My Wrapped" : "Sign In"}
+            {viewerUserId ? "My Profile" : "Sign In"}
           </Link>
         </div>
       </header>
@@ -223,7 +223,18 @@ export function PublicProfileClient({
             </div>
           </div>
 
-          {!profile.isSelf && viewerUserId && (
+          {profile.isSelf ? (
+            <Link
+              href="/profile"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition"
+              style={{
+                backgroundColor: "var(--accent)",
+                color: "var(--accent-contrast)",
+              }}
+            >
+              Manage Profile
+            </Link>
+          ) : viewerUserId ? (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -255,16 +266,15 @@ export function PublicProfileClient({
                   </>
                 )}
               </button>
-              <button
-                type="button"
-                onClick={() => setDmOpen(true)}
+              <Link
+                href={`/profile?dm=${encodeURIComponent(profile.handle)}`}
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
                 <MessageCircle className="h-4 w-4 text-[var(--accent)]" />
                 Message
-              </button>
+              </Link>
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* Private profile block */}
