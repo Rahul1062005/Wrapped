@@ -40,6 +40,7 @@ interface SupabaseUserRow {
   display_name: string;
   handle: string | null;
   bio: string | null;
+  avatar_url: string | null;
   is_public: boolean | null;
   identifier: string;
   identifier_type: "email" | "phone";
@@ -135,6 +136,7 @@ function mapUserRow(row: SupabaseUserRow): StoredUser {
     displayName: row.display_name,
     handle: row.handle || makeDefaultHandle(row.display_name),
     bio: row.bio ?? undefined,
+    avatarUrl: row.avatar_url ?? null,
     isPublic: row.is_public !== false,
     identifier: row.identifier,
     identifierType: row.identifier_type,
@@ -382,6 +384,7 @@ export async function updateUserPreferences(
     displayName?: string;
     handle?: string;
     bio?: string | null;
+    avatarUrl?: string | null;
     isPublic?: boolean;
     activeYear?: number;
     preferences?: Partial<UserPreferences>;
@@ -410,6 +413,9 @@ export async function updateUserPreferences(
     }
     if (updates.bio !== undefined) {
       patch.bio = updates.bio?.trim() || null;
+    }
+    if (updates.avatarUrl !== undefined) {
+      patch.avatar_url = updates.avatarUrl?.trim() || null;
     }
     if (typeof updates.isPublic === "boolean") {
       patch.is_public = updates.isPublic;
@@ -454,6 +460,9 @@ export async function updateUserPreferences(
     }
     if (updates.bio !== undefined) {
       user.bio = updates.bio?.trim() || undefined;
+    }
+    if (updates.avatarUrl !== undefined) {
+      user.avatarUrl = updates.avatarUrl?.trim() || null;
     }
     if (typeof updates.isPublic === "boolean") {
       user.isPublic = updates.isPublic;

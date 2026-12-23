@@ -14,10 +14,27 @@ export async function PATCH(request: Request) {
       displayName?: string;
       handle?: string;
       bio?: string | null;
+      avatarUrl?: string | null;
       isPublic?: boolean;
       activeYear?: number;
       preferences?: Partial<UserPreferences>;
     };
+
+    if (body.avatarUrl !== undefined && body.avatarUrl !== null) {
+      if (
+        typeof body.avatarUrl !== "string" ||
+        (body.avatarUrl.length > 0 &&
+          !/^(data:image\/(jpeg|jpg|png|webp);base64,|https?:\/\/)/i.test(
+            body.avatarUrl
+          )) ||
+        body.avatarUrl.length > 250_000
+      ) {
+        return NextResponse.json(
+          { error: "Invalid profile photo (must be an image under 200 KB)." },
+          { status: 400 }
+        );
+      }
+    }
 
     const updated = await updateUserPreferences(userId, body);
     if (!updated) {

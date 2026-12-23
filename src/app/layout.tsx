@@ -6,6 +6,7 @@ import {
   Unbounded,
 } from "next/font/google";
 import { InteractiveDotGrid } from "@/components/InteractiveDotGrid";
+import { SplashScreen } from "@/components/SplashScreen";
 import "./globals.css";
 
 const serif = Playfair_Display({
@@ -70,6 +71,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-screen antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
+        <SplashScreen />
         <InteractiveDotGrid />
         <div className="relative z-10">{children}</div>
       </body>

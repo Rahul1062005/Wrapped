@@ -51,6 +51,7 @@ interface SbUserRow {
   display_name: string;
   handle: string;
   bio: string | null;
+  avatar_url?: string | null;
   is_public: boolean | null;
   years: number[];
   active_year: number;
@@ -127,6 +128,7 @@ function toSummary(
     displayName: u.display_name,
     handle: u.handle,
     bio: u.bio ?? undefined,
+    avatarUrl: u.avatar_url ?? null,
     isPublic: u.is_public !== false,
     palette,
     appearance,
@@ -156,7 +158,7 @@ export async function getPublicProfilePageData(
 
   const rows = await sbFetch<SbUserRow[]>(
     sb,
-    `wrapped_users?handle=eq.${encodeURIComponent(handle)}&select=id,display_name,handle,bio,is_public,years,active_year,preferences&limit=1`
+    `wrapped_users?handle=eq.${encodeURIComponent(handle)}&select=id,display_name,handle,bio,avatar_url,is_public,years,active_year,preferences&limit=1`
   );
   const owner = rows?.[0];
   if (!owner) return null;
@@ -259,12 +261,12 @@ export async function searchProfiles(
   if (q) {
     users = await sbFetch<SbUserRow[]>(
       sb,
-      `wrapped_users?or=(handle.ilike.*${encodeURIComponent(q)}*,display_name.ilike.*${encodeURIComponent(q)}*)&select=id,display_name,handle,bio,is_public,years,active_year,preferences&limit=20`
+      `wrapped_users?or=(handle.ilike.*${encodeURIComponent(q)}*,display_name.ilike.*${encodeURIComponent(q)}*)&select=id,display_name,handle,bio,avatar_url,is_public,years,active_year,preferences&limit=20`
     );
   } else {
     users = await sbFetch<SbUserRow[]>(
       sb,
-      `wrapped_users?is_public=eq.true&select=id,display_name,handle,bio,is_public,years,active_year,preferences&limit=20`
+      `wrapped_users?is_public=eq.true&select=id,display_name,handle,bio,avatar_url,is_public,years,active_year,preferences&limit=20`
     );
   }
 
@@ -349,7 +351,7 @@ export async function getConnectionsForUser(
   const inClause = allIds.map((id) => `"${id}"`).join(",");
   const users = await sbFetch<SbUserRow[]>(
     sb,
-    `wrapped_users?id=in.(${encodeURIComponent(inClause)})&select=id,display_name,handle,bio,is_public,years,active_year,preferences`
+    `wrapped_users?id=in.(${encodeURIComponent(inClause)})&select=id,display_name,handle,bio,avatar_url,is_public,years,active_year,preferences`
   );
 
   const byId = new Map((users ?? []).map((u) => [u.id, u]));
@@ -382,7 +384,7 @@ export async function getFriendActivity(
   const [users, items] = await Promise.all([
     sbFetch<SbUserRow[]>(
       sb,
-      `wrapped_users?id=in.(${encodeURIComponent(inClause)})&is_public=eq.true&select=id,display_name,handle,bio,is_public,years,active_year,preferences`
+      `wrapped_users?id=in.(${encodeURIComponent(inClause)})&is_public=eq.true&select=id,display_name,handle,bio,avatar_url,is_public,years,active_year,preferences`
     ),
     sbFetch<SbItemRow[]>(
       sb,
@@ -450,7 +452,7 @@ export async function getConversations(
   const inClause = peerIds.map((id) => `"${id}"`).join(",");
   const users = await sbFetch<SbUserRow[]>(
     sb,
-    `wrapped_users?id=in.(${encodeURIComponent(inClause)})&select=id,display_name,handle,bio,is_public,years,active_year,preferences`
+    `wrapped_users?id=in.(${encodeURIComponent(inClause)})&select=id,display_name,handle,bio,avatar_url,is_public,years,active_year,preferences`
   );
   const userMap = new Map((users ?? []).map((u) => [u.id, u]));
 
@@ -478,7 +480,7 @@ export async function getConversationMessages(
   const handle = peerHandle.trim().toLowerCase().replace(/^@+/, "");
   const peerRows = await sbFetch<SbUserRow[]>(
     sb,
-    `wrapped_users?handle=eq.${encodeURIComponent(handle)}&select=id,display_name,handle,bio,is_public,years,active_year,preferences&limit=1`
+    `wrapped_users?handle=eq.${encodeURIComponent(handle)}&select=id,display_name,handle,bio,avatar_url,is_public,years,active_year,preferences&limit=1`
   );
   const peer = peerRows?.[0];
   if (!peer || peer.id === userId) return null;

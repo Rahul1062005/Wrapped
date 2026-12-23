@@ -121,6 +121,7 @@ export interface SafeUser {
   displayName: string;
   handle: string;
   bio?: string;
+  avatarUrl?: string | null;
   isPublic: boolean;
   identifier: string; // email or phone (NEVER exposed publicly)
   identifierType: "email" | "phone";
@@ -135,6 +136,7 @@ export interface PublicProfileSummary {
   displayName: string;
   handle: string;
   bio?: string;
+  avatarUrl?: string | null;
   isPublic: boolean;
   palette: ThemePalette;
   appearance: AppearanceMode;

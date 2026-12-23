@@ -7,6 +7,7 @@ create table if not exists public.wrapped_users (
   display_name text not null,
   handle text unique,
   bio text,
+  avatar_url text,
   is_public boolean not null default true,
   identifier text not null unique,
   identifier_type text not null check (identifier_type in ('email', 'phone')),

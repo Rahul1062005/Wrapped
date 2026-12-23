@@ -185,13 +185,21 @@ export function PublicProfileClient({
         <div className="flex flex-wrap items-start justify-between gap-6 border-t border-[var(--border-subtle)] pt-8">
           <div className="flex items-start gap-4 sm:gap-5">
             <div
-              className="font-editorial flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] text-2xl font-bold shadow-lg sm:h-20 sm:w-20 sm:text-3xl"
+              className="font-editorial flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--border-subtle)] text-2xl font-bold shadow-lg sm:h-20 sm:w-20 sm:text-3xl"
               style={{
                 backgroundColor: "var(--accent-soft)",
                 color: "var(--accent)",
               }}
             >
-              {getInitials(profile.displayName)}
+              {profile.avatarUrl ? (
+                <img
+                  src={profile.avatarUrl}
+                  alt={profile.displayName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                getInitials(profile.displayName)
+              )}
             </div>
             <div>
               <h1 className="font-editorial text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl">

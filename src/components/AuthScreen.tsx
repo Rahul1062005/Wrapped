@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
+import { Crown, Eye, EyeOff, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { SafeUser } from "@/lib/types";
 
@@ -21,36 +21,48 @@ interface AuthScreenProps {
 
 const SHOWCASE_POSTERS = [
   {
-    title: "CINEMA",
-    accent: "#e07a4b",
-    bg: "linear-gradient(155deg, #2b1610 0%, #150d0b 55%, #0c0a09 100%)",
-    motif: "circle",
-    rotate: "-6deg",
-    translate: "translate-y-4",
+    category: "CINEMA",
+    title: "Orbit Beyond",
+    meta: "SCI-FI · 2026",
+    rating: "9.4",
+    accent: "#e57b45",
+    image: "/showcase/cinema.jpg",
+    rotate: "-7deg",
+    translate: "translate-y-7",
+    featured: false,
   },
   {
-    title: "K-DRAMA",
-    accent: "#e0526d",
-    bg: "linear-gradient(155deg, #2b111a 0%, #160c11 55%, #0c090b 100%)",
-    motif: "arch",
+    category: "K-DRAMA",
+    title: "Seoul After Rain",
+    meta: "16 EPS · 2026",
+    rating: "9.1",
+    accent: "#e85470",
+    image: "/showcase/kdrama.jpg",
     rotate: "-2deg",
-    translate: "-translate-y-4",
+    translate: "-translate-y-5",
+    featured: true,
   },
   {
-    title: "ANIME",
+    category: "ANIME",
+    title: "Lantern Horizon",
+    meta: "SEASON 1 · 2026",
+    rating: "9.6",
     accent: "#38a3e0",
-    bg: "linear-gradient(155deg, #0e2230 0%, #0b151e 55%, #090b0f 100%)",
-    motif: "horizon",
+    image: "/showcase/anime.jpg",
     rotate: "3deg",
-    translate: "translate-y-6",
+    translate: "translate-y-5",
+    featured: false,
   },
   {
-    title: "GAMES",
+    category: "GAMES",
+    title: "Moss Citadel",
+    meta: "ACTION RPG · 2026",
+    rating: "9.3",
     accent: "#28c281",
-    bg: "linear-gradient(155deg, #0d251b 0%, #0a1712 55%, #080c0a 100%)",
-    motif: "diamond",
+    image: "/showcase/games.jpg",
     rotate: "7deg",
     translate: "-translate-y-2",
+    featured: false,
   },
 ];
 
@@ -92,7 +104,6 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
       });
 
       const data = (await res.json()) as { user?: SafeUser; error?: string };
-
       if (!res.ok || !data.user) {
         setError(data.error || "Something went wrong. Please try again.");
         setLoading(false);
@@ -108,136 +119,147 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-12">
-      {/* Left Side: Open, stylish atmospheric poster stage */}
-      <div className="relative flex min-h-[210px] flex-col justify-between overflow-hidden border-b border-[var(--border-subtle)] bg-[#0b0a09] p-6 sm:p-10 lg:col-span-7 lg:min-h-screen lg:border-r lg:border-b-0">
-        {/* Ambient multi-hue cinema glow */}
+      {/* Left Cinematic Poster Showcase */}
+      <div className="relative hidden overflow-hidden border-r border-[var(--border-subtle)] bg-[#0f0c0a] lg:col-span-7 lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-14">
+        {/* Atmospheric multi-tone backdrop glow */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(circle at 22% 30%, rgba(224,122,75,0.22), transparent 45%), radial-gradient(circle at 75% 25%, rgba(56,163,224,0.16), transparent 42%), radial-gradient(circle at 55% 80%, rgba(224,82,109,0.16), transparent 48%)",
-          }}
+          className="pointer-events-none absolute -top-28 -left-24 h-[460px] w-[460px] rounded-full opacity-25 blur-[130px]"
+          style={{ background: "#e57b45" }}
         />
-
-        {/* Subtle cinema grain lines */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-20"
-          style={{
-            backgroundImage:
-              "repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 4px)",
-          }}
+          className="pointer-events-none absolute right-0 -bottom-24 h-[420px] w-[420px] rounded-full opacity-20 blur-[130px]"
+          style={{ background: "#38a3e0" }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/3 left-1/2 h-[340px] w-[340px] -translate-x-1/2 rounded-full opacity-15 blur-[120px]"
+          style={{ background: "#e85470" }}
         />
 
-        {/* Minimal corner brand mark */}
+        {/* Top Wordmark */}
         <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-white/15 bg-black/50 font-editorial text-base italic"
-              style={{ color: "var(--accent)" }}
+              className="font-editorial flex h-9 w-9 items-center justify-center rounded-xl border text-lg font-bold shadow-[0_0_24px_rgba(229,123,69,0.28)]"
+              style={{
+                borderColor: "rgba(229,123,69,0.45)",
+                background:
+                  "linear-gradient(155deg, rgba(229,123,69,0.2) 0%, rgba(22,17,14,0.95) 100%)",
+                color: "#e57b45",
+              }}
             >
               W
             </span>
-            <span className="font-mono-label text-[11px] tracking-[0.26em] text-white/75 uppercase">
+            <span className="font-mono-label text-xs font-semibold tracking-[0.34em] text-[#f4efe8] uppercase">
               WRAPPED
             </span>
           </div>
-          <span className="font-mono-label text-[10px] tracking-[0.22em] text-white/40 uppercase">
-            ARCHIVE EDITION
+          <span className="font-mono-label rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[10px] tracking-[0.22em] text-[#a89f95] uppercase">
+            YEAR-IN-REVIEW ARCHIVE
           </span>
         </div>
 
-        {/* Center stylized floating poster wall (desktop & tablet visual stage) */}
-        <div
-          aria-hidden="true"
-          className="relative z-10 my-auto hidden items-center justify-center py-10 sm:flex"
-        >
-          <div className="grid grid-cols-4 gap-4 lg:gap-5">
+        {/* Rich Editorial Poster Wall */}
+        <div className="relative z-10 my-6 flex items-center justify-center py-6">
+          <div className="flex items-center justify-center -space-x-3 xl:space-x-4">
             {SHOWCASE_POSTERS.map((poster) => (
               <div
-                key={poster.title}
-                className={`relative aspect-[2/3] w-28 overflow-hidden rounded-xl border border-white/15 shadow-2xl transition-transform duration-700 hover:scale-105 lg:w-36 xl:w-40 ${poster.translate}`}
-                style={{
-                  background: poster.bg,
-                  transform: `rotate(${poster.rotate})`,
-                }}
+                key={poster.category}
+                className={`group relative aspect-[2/3] w-40 overflow-hidden rounded-2xl border bg-[#161210] shadow-[0_28px_70px_rgba(0,0,0,0.8)] transition-all duration-500 ease-out hover:z-30 hover:-translate-y-4 hover:scale-[1.07] hover:rotate-0 xl:w-44 ${poster.translate} ${
+                  poster.featured
+                    ? "z-20 border-amber-400/60 shadow-[0_0_40px_rgba(232,84,112,0.25),0_28px_70px_rgba(0,0,0,0.85)]"
+                    : "z-10 border-white/15"
+                }`}
+                style={{ transform: `rotate(${poster.rotate})` }}
               >
-                {/* Abstract editorial artwork inside each poster */}
-                <div className="absolute inset-0 flex items-center justify-center">
-                  {poster.motif === "circle" && (
-                    <div
-                      className="h-20 w-20 rounded-full border opacity-60 blur-[0.5px]"
-                      style={{
-                        borderColor: poster.accent,
-                        background: `radial-gradient(circle, ${poster.accent}55, transparent 70%)`,
-                      }}
-                    />
+                <img
+                  src={poster.image}
+                  alt={poster.title}
+                  className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
+                />
+                {/* Cinematic vignette & glass sheen */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/20 to-black/30"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-white/10 to-transparent"
+                />
+
+                {/* Top badges */}
+                <div className="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-1">
+                  {poster.featured ? (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-1.5 py-0.5 text-[8px] font-extrabold tracking-[0.06em] text-black uppercase shadow">
+                      <Crown className="h-2.5 w-2.5 fill-black" />
+                      Pick
+                    </span>
+                  ) : (
+                    <span />
                   )}
-                  {poster.motif === "arch" && (
-                    <div
-                      className="h-28 w-16 rounded-t-full border opacity-65"
-                      style={{
-                        borderColor: poster.accent,
-                        background: `linear-gradient(180deg, ${poster.accent}44, transparent)`,
-                      }}
-                    />
-                  )}
-                  {poster.motif === "horizon" && (
-                    <div className="flex flex-col items-center gap-2">
-                      <div
-                        className="h-14 w-14 rounded-full opacity-75"
-                        style={{
-                          background: `linear-gradient(180deg, ${poster.accent}, transparent)`,
-                        }}
-                      />
-                      <div
-                        className="h-px w-20 opacity-50"
-                        style={{ backgroundColor: poster.accent }}
-                      />
-                    </div>
-                  )}
-                  {poster.motif === "diamond" && (
-                    <div
-                      className="h-16 w-16 rotate-45 border opacity-65"
-                      style={{
-                        borderColor: poster.accent,
-                        background: `linear-gradient(135deg, ${poster.accent}44, transparent)`,
-                      }}
-                    />
-                  )}
+                  <span className="inline-flex items-center gap-0.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[9px] font-bold text-amber-300 backdrop-blur-xs">
+                    <Star className="h-2.5 w-2.5 fill-amber-300" />
+                    {poster.rating}
+                  </span>
                 </div>
 
-                {/* Poster subtle bottom framing */}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-3">
+                {/* Bottom title overlay */}
+                <div className="absolute inset-x-3 bottom-3">
                   <div
-                    className="mb-1 h-[2px] w-6"
+                    className="mb-1.5 h-[2px] w-6 rounded-full"
                     style={{ backgroundColor: poster.accent }}
                   />
-                  <span className="font-mono-label text-[9px] tracking-[0.22em] text-white/75 uppercase">
+                  <p className="font-mono-label text-[9px] font-semibold tracking-[0.2em] text-white/75 uppercase">
+                    {poster.category}
+                  </p>
+                  <p className="font-editorial mt-0.5 truncate text-sm font-bold text-white">
                     {poster.title}
-                  </span>
+                  </p>
+                  <p className="font-mono-label text-[8px] tracking-[0.14em] text-white/50 uppercase">
+                    {poster.meta}
+                  </p>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Bottom minimal atmospheric caption */}
-        <div className="relative z-10 flex items-end justify-between gap-4">
-          <p className="font-editorial text-xl leading-snug text-white/85 sm:text-2xl">
+        {/* Bottom Tagline (spaced cleanly above dev indicator) */}
+        <div className="relative z-10 max-w-xl pb-4">
+          <p className="font-editorial text-3xl leading-[1.15] font-semibold tracking-tight text-[#f4efe8] xl:text-[2.1rem]">
             Your stories, seasons &amp; worlds —{" "}
-            <span className="italic" style={{ color: "var(--accent)" }}>
+            <span className="italic" style={{ color: "#e57b45" }}>
               curated by year.
             </span>
+          </p>
+          <p className="mt-2.5 text-xs text-[#a89f95]">
+            Track Movies, Series, K-Dramas, Anime &amp; Games · Rate favorites · Crown awards · Share with friends.
           </p>
         </div>
       </div>
 
-      {/* Right Side: Focused Sign In / Sign Up Dialog Panel */}
-      <div className="flex items-center justify-center bg-[var(--bg-primary)]/90 px-5 py-10 backdrop-blur-md sm:px-10 lg:col-span-5">
-        <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/95 p-6 shadow-2xl sm:p-8">
-          {/* Mode Switcher */}
+      {/* Right Auth Form Column */}
+      <div className="flex min-h-screen flex-col items-center justify-center px-5 py-10 sm:px-8 lg:col-span-5 lg:px-10">
+        {/* Mobile wordmark */}
+        <div className="mb-8 flex items-center gap-2.5 lg:hidden">
+          <span
+            className="font-editorial flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-strong)] text-base font-bold"
+            style={{
+              backgroundColor: "var(--accent-soft)",
+              color: "var(--accent)",
+            }}
+          >
+            W
+          </span>
+          <span className="font-mono-label text-xs font-semibold tracking-[0.3em] text-[var(--text-primary)] uppercase">
+            WRAPPED
+          </span>
+        </div>
+
+        <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/92 p-6 shadow-2xl backdrop-blur-md sm:p-8">
+          {/* Mode toggle */}
           <div className="mb-6 grid grid-cols-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-1">
             <button
               type="button"
@@ -375,13 +397,13 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                   autoComplete={
                     mode === "signup" ? "new-password" : "current-password"
                   }
-                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] py-2.5 pr-10 pl-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] py-2.5 pr-11 pl-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  className="absolute top-1/2 right-2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md bg-[var(--bg-primary)]/90 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--accent)]"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />

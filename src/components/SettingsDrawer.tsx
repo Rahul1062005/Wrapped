@@ -312,13 +312,21 @@ export function SettingsDrawer({
           >
             <div className="flex items-center gap-3">
               <span
-                className="font-editorial flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold"
+                className="font-editorial flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm font-bold"
                 style={{
                   backgroundColor: "var(--accent)",
                   color: "var(--accent-contrast)",
                 }}
               >
-                {user.displayName.slice(0, 1).toUpperCase()}
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.displayName}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  user.displayName.slice(0, 1).toUpperCase()
+                )}
               </span>
               <div>
                 <p className="text-xs font-semibold text-[var(--text-primary)]">

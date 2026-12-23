@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   BarChart3,
+  Camera,
   Check,
   Copy,
   Crown,
@@ -23,7 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIES } from "@/lib/catalog";
 import type {
   ConversationSummary,
@@ -126,6 +127,84 @@ export function ProfileHubClient({
   const [copiedLink, setCopiedLink] = useState(false);
   const [statsYear, setStatsYear] = useState<number | null>(null);
   const [shareYear, setShareYear] = useState<number | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  async function handleAvatarSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Please choose an image file.");
+      return;
+    }
+
+    setSavingAvatar(true);
+    setAvatarError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          const size = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return reject(new Error("Canvas unavailable"));
+          // Center-crop to square
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL("image/jpeg", 0.82));
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("Invalid image"));
+        };
+        img.src = objectUrl;
+      });
+
+      const res = await fetch("/api/user/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarUrl: dataUrl }),
+      });
+      const data = (await res.json()) as { user?: SafeUser; error?: string };
+      if (!res.ok || !data.user) {
+        setAvatarError(data.error || "Could not save profile picture.");
+        return;
+      }
+      setUser(data.user);
+      router.refresh();
+    } catch {
+      setAvatarError("Could not process image. Try another photo.");
+    } finally {
+      setSavingAvatar(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setSavingAvatar(true);
+    setAvatarError(null);
+    try {
+      const res = await fetch("/api/user/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarUrl: null }),
+      });
+      const data = (await res.json()) as { user?: SafeUser };
+      if (res.ok && data.user) {
+        setUser(data.user);
+        router.refresh();
+      }
+    } finally {
+      setSavingAvatar(false);
+    }
+  }
 
   useEffect(() => {
     const root = document.documentElement;
@@ -444,14 +523,65 @@ export function ProfileHubClient({
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 p-6 sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="flex items-start gap-4 sm:gap-5">
-              <div
-                className="font-editorial flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] text-2xl font-bold shadow-lg sm:h-20 sm:w-20 sm:text-3xl"
-                style={{
-                  backgroundColor: "var(--accent-soft)",
-                  color: "var(--accent)",
-                }}
-              >
-                {getInitials(user.displayName)}
+              <div className="relative shrink-0">
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => void handleAvatarSelected(e)}
+                />
+                <button
+                  type="button"
+                  disabled={savingAvatar}
+                  onClick={() => avatarInputRef.current?.click()}
+                  title="Change profile picture"
+                  className="group relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-[var(--border-subtle)] shadow-lg transition hover:border-[var(--accent)] sm:h-20 sm:w-20"
+                  style={{
+                    backgroundColor: "var(--accent-soft)",
+                    color: "var(--accent)",
+                  }}
+                >
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.displayName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="font-editorial text-2xl font-bold sm:text-3xl">
+                      {getInitials(user.displayName)}
+                    </span>
+                  )}
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-white opacity-0 transition group-hover:opacity-100">
+                    <Camera className="h-5 w-5" />
+                  </span>
+                </button>
+                <div className="mt-1.5 flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="text-[10px] font-medium text-[var(--accent)] hover:underline"
+                  >
+                    {savingAvatar ? "Saving..." : user.avatarUrl ? "Change" : "Add photo"}
+                  </button>
+                  {user.avatarUrl && (
+                    <button
+                      type="button"
+                      disabled={savingAvatar}
+                      onClick={() => void handleRemoveAvatar()}
+                      className="text-[10px] text-[var(--text-muted)] hover:text-rose-400"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                {avatarError && (
+                  <p className="mt-1 max-w-[140px] text-center text-[10px] text-rose-400">
+                    {avatarError}
+                  </p>
+                )}
               </div>
 
               <div>

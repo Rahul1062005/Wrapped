@@ -478,13 +478,21 @@ export function WrappedDashboard({
             className="relative inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] sm:px-3"
           >
             <span
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-bold uppercase"
+              className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-md text-[10px] font-bold uppercase"
               style={{
                 backgroundColor: "var(--accent-soft)",
                 color: "var(--accent)",
               }}
             >
-              {user.displayName.slice(0, 1)}
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.displayName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                user.displayName.slice(0, 1)
+              )}
             </span>
             <span className="hidden lg:inline">Profile</span>
             {unreadCount > 0 && (
