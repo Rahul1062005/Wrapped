@@ -158,6 +158,32 @@ function toSummary(
   };
 }
 
+export async function getPublicProfileMetadata(rawHandle: string): Promise<{
+  displayName: string;
+  handle: string;
+  bio?: string;
+} | null> {
+  const sb = getSupabaseConfig();
+  if (!sb) return null;
+
+  const handle = rawHandle.trim().toLowerCase().replace(/^@+/, "");
+  if (!handle) return null;
+
+  const rows = await sbFetch<
+    Array<{ display_name: string; handle: string; bio: string | null }>
+  >(
+    sb,
+    `wrapped_users?handle=eq.${encodeURIComponent(handle)}&select=display_name,handle,bio&limit=1`
+  );
+  const owner = rows?.[0];
+  if (!owner) return null;
+  return {
+    displayName: owner.display_name,
+    handle: owner.handle,
+    bio: owner.bio ?? undefined,
+  };
+}
+
 export async function getPublicProfilePageData(
   rawHandle: string,
   viewerUserId: string | null

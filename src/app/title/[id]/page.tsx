@@ -21,24 +21,26 @@ export default async function TitleDetailPage({
     redirect("/");
   }
 
-  const user = await findUserById(userId);
+  const { id } = await params;
+  const [user, initialItem] = await Promise.all([
+    findUserById(userId),
+    getItemByIdForUser(userId, id),
+  ]);
   if (!user) {
     redirect("/");
   }
 
-  const { id } = await params;
-  let item = await getItemByIdForUser(user.id, id);
+  let item = initialItem;
   if (!item) {
     notFound();
   }
 
-  // Automatically backfill missing YouTube trailer IDs for existing titles
+  // Run trailer backfill with a short cap so opening a title page stays snappy
   if (!item.trailerYoutubeId && !item.trailerUrl) {
-    const ytId = await findYoutubeTrailerId(
-      item.title,
-      item.releaseYear,
-      item.category
-    );
+    const ytId = await Promise.race([
+      findYoutubeTrailerId(item.title, item.releaseYear, item.category),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
     if (ytId) {
       const updated = await updateItemForUser(user.id, item.id, {
         trailerYoutubeId: ytId,

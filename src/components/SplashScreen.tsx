@@ -17,8 +17,8 @@ export function SplashScreen() {
       // Proceed with splash if storage unavailable
     }
 
-    const fadeTimer = window.setTimeout(() => setPhase("fading"), 1250);
-    const hideTimer = window.setTimeout(() => setPhase("gone"), 1750);
+    const fadeTimer = window.setTimeout(() => setPhase("fading"), 650);
+    const hideTimer = window.setTimeout(() => setPhase("gone"), 950);
     return () => {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
@@ -30,7 +30,7 @@ export function SplashScreen() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#120f0d] transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#120f0d] transition-opacity duration-300 ${
         phase === "fading" ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >

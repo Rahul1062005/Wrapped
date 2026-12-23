@@ -6,6 +6,7 @@ import { getAllUserItems } from "@/lib/db";
 import {
   computeTasteMatch,
   getAwardsForUser,
+  getPublicProfileMetadata,
   getPublicProfilePageData,
 } from "@/lib/socialDb";
 
@@ -17,13 +18,13 @@ export async function generateMetadata({
   params: Promise<{ handle: string }>;
 }): Promise<Metadata> {
   const { handle } = await params;
-  const data = await getPublicProfilePageData(handle, null);
-  if (!data) return { title: "Profile Not Found — Wrapped" };
+  const meta = await getPublicProfileMetadata(handle);
+  if (!meta) return { title: "Profile Not Found — Wrapped" };
   return {
-    title: `${data.profile.displayName} (@${data.profile.handle}) — Wrapped`,
+    title: `${meta.displayName} (@${meta.handle}) — Wrapped`,
     description:
-      data.profile.bio ||
-      `Explore ${data.profile.displayName}'s personal media archive on Wrapped.`,
+      meta.bio ||
+      `Explore ${meta.displayName}'s personal media archive on Wrapped.`,
   };
 }
 
