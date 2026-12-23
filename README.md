@@ -18,15 +18,15 @@ A personal, multi-user **Year-in-Review Media Archive** across **Movies, Series,
 - **Phase 2 — Live Media APIs, `+` Search Modal & Full Title Detail Page** *(Completed)*
   - Clicking any `+` Add Title tile opens a live search modal (plus a manual-entry option and Rewatch/Replay tagging when enabled in Settings)
   - Live external API integrations:
-    - **TMDB** (when `TMDB_API_KEY` is set) or zero-key **iTunes / TVMaze** fallback for Movies, Series, and K-Dramas
+    - **TMDB** (when `TMDB_API_KEY` is set) or zero-key **IMDb + Wikipedia / TVMaze** fallback for Movies, Series, and K-Dramas
     - **Jikan (MyAnimeList)** for Anime (zero API key required)
     - **RAWG** (when `RAWG_API_KEY` is set) or zero-key **Steam Store** fallback for Games
   - Auto-populates posters, release years, genres, synopses, cast & credits with actor photos, and YouTube trailer links
   - Full Title Detail Page (`/title/[id]`) with cast/credits cards, inline YouTube trailer preview + theater modal, custom trailer link editor, item removal, and *"More in [Section]"* row
 
-- **Phase 3 — Cloud Database & Public Sharing**
-  - Cloud database backend (Supabase / PostgreSQL) for multi-device sync
-  - Optional read-only shareable Wrapped links per user/year
+- **Phase 3 — Cloud Database & Public Sharing** *(In Progress)*
+  - Read-only shareable Wrapped links per user/year (`/share/[token]`) with link creation, copy, preview, and revocation *(Completed)*
+  - Cloud database backend (Supabase / PostgreSQL) for multi-device sync *(Next)*
 
 - **Phase 4 — Cross-Platform Packaging (Windows, macOS & Android)**
   - Desktop app packaging (Windows `.exe` & macOS `.dmg` via Electron/Tauri)
@@ -54,7 +54,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser (or mobile d
 
 ### Optional API Keys (`.env.local`)
 
-Wrapped works immediately with zero API keys using Jikan (Anime), TVMaze (Series & K-Dramas), iTunes (Movies), and Steam (Games). To unlock richest TMDB actor headshots, YouTube trailers, and RAWG console game metadata, copy `.env.example` to `.env.local` and fill in:
+Wrapped works immediately with zero API keys using IMDb + Wikipedia (Movies), TVMaze (Series & K-Dramas), Jikan (Anime), and Steam (Games). To unlock richest TMDB actor headshots, YouTube trailers, and RAWG console game metadata, copy `.env.example` to `.env.local` and fill in:
 
 ```env
 TMDB_API_KEY=your_tmdb_api_key

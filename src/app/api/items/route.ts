@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
 import { addItemForUser, getUserItemsForYear } from "@/lib/db";
-import { extractYoutubeId } from "@/lib/mediaProviders";
+import { extractYoutubeId, findYoutubeTrailerId } from "@/lib/mediaProviders";
 import type { CategoryId, MediaSource, SectionKey } from "@/lib/types";
 
 export async function GET(request: Request) {
@@ -52,8 +52,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const ytId =
+    let ytId =
       body.trailerYoutubeId || extractYoutubeId(body.trailerUrl) || null;
+    if (!ytId && !body.trailerUrl?.trim()) {
+      ytId = await findYoutubeTrailerId(
+        body.title.trim(),
+        body.releaseYear || String(body.year),
+        body.category
+      );
+    }
     const trailerUrl =
       body.trailerUrl ||
       (ytId ? `https://www.youtube.com/watch?v=${ytId}` : null);

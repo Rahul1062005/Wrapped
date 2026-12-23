@@ -3,17 +3,21 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import type { SectionMeta } from "@/lib/catalog";
-import type { CategoryId, WrappedItem } from "@/lib/types";
+import type { CategoryId, PublicWrappedItem, WrappedItem } from "@/lib/types";
 import { LongArrow } from "./LongArrow";
+
+type BannerItem = WrappedItem | PublicWrappedItem;
 
 interface SectionBannerProps {
   section: SectionMeta;
   year: number;
   category: CategoryId;
-  items: WrappedItem[];
+  items: BannerItem[];
   expanded: boolean;
   onToggle: () => void;
-  onAddClick: (section: SectionMeta) => void;
+  onAddClick?: (section: SectionMeta) => void;
+  readOnly?: boolean;
+  onItemClick?: (item: BannerItem) => void;
 }
 
 const COLOR_STYLES: Record<
@@ -85,6 +89,8 @@ export function SectionBanner({
   expanded,
   onToggle,
   onAddClick,
+  readOnly = false,
+  onItemClick,
 }: SectionBannerProps) {
   const palette = COLOR_STYLES[section.color];
   const title = section.getTitle(year);
@@ -186,65 +192,94 @@ export function SectionBanner({
         </span>
       </button>
 
-      {/* Expanded Grid with empty + Add Tile */}
+      {/* Expanded Grid with optional + Add Tile */}
       {expanded && (
-        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5">
-          {items.map((item) => (
-            <Link
-              key={item.id}
-              href={`/title/${item.id}`}
-              className="group flex flex-col"
-            >
-              <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] transition group-hover:border-[var(--accent)]">
-                {item.posterUrl ? (
-                  <img
-                    src={item.posterUrl}
-                    alt={item.title}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex h-full items-center justify-center p-4 text-center text-xs text-[var(--text-muted)]">
-                    {item.title}
+        readOnly && items.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/35 px-5 py-8 text-center text-xs text-[var(--text-muted)]">
+            No titles added in this section yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5">
+            {items.map((item) => {
+              const cardContent = (
+                <>
+                  <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] transition group-hover:border-[var(--accent)]">
+                    {item.posterUrl ? (
+                      <img
+                        src={item.posterUrl}
+                        alt={item.title}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center p-4 text-center text-xs text-[var(--text-muted)]">
+                        {item.title}
+                      </div>
+                    )}
+                    {item.isRewatch && (
+                      <span className="font-mono-label absolute top-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] tracking-[0.12em] text-white uppercase backdrop-blur-xs">
+                        {category === "games" ? "Replay" : "Rewatch"}
+                      </span>
+                    )}
                   </div>
-                )}
-                {item.isRewatch && (
-                  <span className="font-mono-label absolute top-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] tracking-[0.12em] text-white uppercase backdrop-blur-xs">
-                    {category === "games" ? "Replay" : "Rewatch"}
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 truncate text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)] sm:text-sm">
-                {item.title}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
-                {item.releaseYear}
-                {item.genres[0] ? ` · ${item.genres[0]}` : ""}
-              </p>
-            </Link>
-          ))}
+                  <p className="mt-2 truncate text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)] sm:text-sm">
+                    {item.title}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
+                    {item.releaseYear}
+                    {item.genres[0] ? ` · ${item.genres[0]}` : ""}
+                  </p>
+                </>
+              );
 
-          {/* Empty Plus Tile */}
-          <button
-            type="button"
-            onClick={() => onAddClick(section)}
-            className="group flex flex-col text-left focus:outline-none"
-          >
-            <div className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)]/55 p-4 backdrop-blur-[1px] transition group-hover:border-[var(--accent)] group-hover:bg-[var(--accent-soft)]">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-primary)] text-[var(--text-secondary)] transition group-hover:scale-105 group-hover:border-[var(--accent)] group-hover:text-[var(--accent)]">
-                <Plus className="h-5 w-5" />
-              </span>
-              <span className="font-mono-label text-center text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase transition group-hover:text-[var(--accent)]">
-                Add Title
-              </span>
-            </div>
-            <p className="mt-2 truncate text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
-              Empty Slot
-            </p>
-            <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
-              Tap + to search &amp; add
-            </p>
-          </button>
-        </div>
+              if (onItemClick) {
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onItemClick(item)}
+                    className="group flex flex-col text-left focus:outline-none"
+                  >
+                    {cardContent}
+                  </button>
+                );
+              }
+
+              return (
+                <Link
+                  key={item.id}
+                  href={`/title/${item.id}`}
+                  className="group flex flex-col"
+                >
+                  {cardContent}
+                </Link>
+              );
+            })}
+
+            {/* Empty Plus Tile (editable mode only) */}
+            {!readOnly && onAddClick && (
+              <button
+                type="button"
+                onClick={() => onAddClick(section)}
+                className="group flex flex-col text-left focus:outline-none"
+              >
+                <div className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)]/55 p-4 backdrop-blur-[1px] transition group-hover:border-[var(--accent)] group-hover:bg-[var(--accent-soft)]">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-primary)] text-[var(--text-secondary)] transition group-hover:scale-105 group-hover:border-[var(--accent)] group-hover:text-[var(--accent)]">
+                    <Plus className="h-5 w-5" />
+                  </span>
+                  <span className="font-mono-label text-center text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase transition group-hover:text-[var(--accent)]">
+                    Add Title
+                  </span>
+                </div>
+                <p className="mt-2 truncate text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+                  Empty Slot
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                  Tap + to search &amp; add
+                </p>
+              </button>
+            )}
+          </div>
+        )
       )}
     </section>
   );

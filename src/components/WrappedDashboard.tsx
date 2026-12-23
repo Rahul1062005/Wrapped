@@ -4,6 +4,7 @@ import {
   Calendar,
   Plus,
   Settings,
+  Share2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -22,6 +23,7 @@ import { AddTitleModal } from "./AddTitleModal";
 import { LongArrow } from "./LongArrow";
 import { SectionBanner } from "./SectionBanner";
 import { SettingsDrawer } from "./SettingsDrawer";
+import { ShareModal } from "./ShareModal";
 
 interface WrappedDashboardProps {
   initialUser: SafeUser;
@@ -53,6 +55,7 @@ export function WrappedDashboard({
     "best-of-year": true,
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const [newYearInput, setNewYearInput] = useState("");
   const [addModalSection, setAddModalSection] =
@@ -269,6 +272,18 @@ export function WrappedDashboard({
             )}
           </div>
 
+          {/* Share Button */}
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            aria-label="Share wrapped"
+            title={`Share ${activeYear} Wrapped`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          >
+            <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="hidden sm:inline">Share</span>
+          </button>
+
           {/* Settings Gear */}
           <button
             type="button"
@@ -442,6 +457,14 @@ export function WrappedDashboard({
         activeCategory={activeCategory}
         onUpdateUser={handleUpdateUser}
         onLogout={handleLogout}
+      />
+
+      {/* Share Modal */}
+      <ShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        displayName={user.displayName}
+        year={activeYear}
       />
 
       {/* Add Title Search Modal */}

@@ -5,7 +5,9 @@ import {
   findUserById,
   getItemByIdForUser,
   getRelatedItemsForSection,
+  updateItemForUser,
 } from "@/lib/db";
+import { findYoutubeTrailerId } from "@/lib/mediaProviders";
 
 export const dynamic = "force-dynamic";
 
@@ -25,9 +27,27 @@ export default async function TitleDetailPage({
   }
 
   const { id } = await params;
-  const item = await getItemByIdForUser(user.id, id);
+  let item = await getItemByIdForUser(user.id, id);
   if (!item) {
     notFound();
+  }
+
+  // Automatically backfill missing YouTube trailer IDs for existing titles
+  if (!item.trailerYoutubeId && !item.trailerUrl) {
+    const ytId = await findYoutubeTrailerId(
+      item.title,
+      item.releaseYear,
+      item.category
+    );
+    if (ytId) {
+      const updated = await updateItemForUser(user.id, item.id, {
+        trailerYoutubeId: ytId,
+        trailerUrl: `https://www.youtube.com/watch?v=${ytId}`,
+      });
+      if (updated) {
+        item = updated;
+      }
+    }
   }
 
   const relatedItems = await getRelatedItemsForSection(

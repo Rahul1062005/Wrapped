@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
+import { SECTIONS } from "@/lib/catalog";
 import {
   deleteItemForUser,
   getItemByIdForUser,
@@ -53,13 +54,40 @@ export async function PATCH(
         : trimmed;
     }
     if (body.personalNote !== undefined) {
-      updates.personalNote = body.personalNote;
+      if (typeof body.personalNote !== "string") {
+        return NextResponse.json(
+          { error: "Invalid personal note." },
+          { status: 400 }
+        );
+      }
+      updates.personalNote = body.personalNote.trim();
     }
     if (body.isRewatch !== undefined) {
+      if (typeof body.isRewatch !== "boolean") {
+        return NextResponse.json(
+          { error: "Invalid rewatch value." },
+          { status: 400 }
+        );
+      }
       updates.isRewatch = body.isRewatch;
     }
     if (body.section !== undefined) {
-      updates.section = body.section;
+      const existing = await getItemByIdForUser(userId, id);
+      if (!existing) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      const targetSection = SECTIONS.find(
+        (s) =>
+          s.key === body.section &&
+          (!s.categories || s.categories.includes(existing.category))
+      );
+      if (!targetSection) {
+        return NextResponse.json(
+          { error: "Section is not valid for this category." },
+          { status: 400 }
+        );
+      }
+      updates.section = targetSection.key;
     }
 
     const updated = await updateItemForUser(userId, id, updates);

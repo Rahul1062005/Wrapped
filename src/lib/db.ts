@@ -4,8 +4,10 @@ import path from "node:path";
 import { DEFAULT_PREFERENCES } from "./catalog";
 import type {
   CategoryId,
+  PublicWrappedItem,
   SafeUser,
   SectionKey,
+  ShareLink,
   UserPreferences,
   WrappedItem,
 } from "./types";
@@ -17,6 +19,7 @@ interface StoredUser extends SafeUser {
 interface DatabaseSchema {
   users: StoredUser[];
   items: WrappedItem[];
+  shareLinks: ShareLink[];
 }
 
 const DATA_DIR = path.join(process.cwd(), ".data");
@@ -32,9 +35,10 @@ async function ensureDb(): Promise<DatabaseSchema> {
     return {
       users: Array.isArray(parsed.users) ? parsed.users : [],
       items: Array.isArray(parsed.items) ? parsed.items : [],
+      shareLinks: Array.isArray(parsed.shareLinks) ? parsed.shareLinks : [],
     };
   } catch {
-    const initial: DatabaseSchema = { users: [], items: [] };
+    const initial: DatabaseSchema = { users: [], items: [], shareLinks: [] };
     await fs.writeFile(DB_PATH, JSON.stringify(initial, null, 2), "utf8");
     return initial;
   }
@@ -257,4 +261,84 @@ export async function deleteItemForUser(
     db.items.splice(index, 1);
     return true;
   });
+}
+
+export async function getShareLinkForUserYear(
+  userId: string,
+  year: number
+): Promise<ShareLink | null> {
+  const db = await ensureDb();
+  return (
+    db.shareLinks.find((link) => link.userId === userId && link.year === year) ??
+    null
+  );
+}
+
+export async function createOrGetShareLink(
+  userId: string,
+  year: number
+): Promise<ShareLink> {
+  return mutateDb((db) => {
+    const existing = db.shareLinks.find(
+      (link) => link.userId === userId && link.year === year
+    );
+    if (existing) return existing;
+
+    const now = new Date().toISOString();
+    let token = crypto.randomBytes(18).toString("base64url");
+    while (db.shareLinks.some((link) => link.token === token)) {
+      token = crypto.randomBytes(18).toString("base64url");
+    }
+
+    const shareLink: ShareLink = {
+      id: crypto.randomUUID(),
+      userId,
+      year,
+      token,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.shareLinks.push(shareLink);
+    return shareLink;
+  });
+}
+
+export async function revokeShareLink(
+  userId: string,
+  year: number
+): Promise<boolean> {
+  return mutateDb((db) => {
+    const index = db.shareLinks.findIndex(
+      (link) => link.userId === userId && link.year === year
+    );
+    if (index === -1) return false;
+    db.shareLinks.splice(index, 1);
+    return true;
+  });
+}
+
+export async function getSharedWrappedByToken(token: string): Promise<{
+  year: number;
+  owner: Pick<SafeUser, "displayName" | "preferences">;
+  items: PublicWrappedItem[];
+} | null> {
+  const db = await ensureDb();
+  const share = db.shareLinks.find((link) => link.token === token);
+  if (!share) return null;
+
+  const owner = db.users.find((u) => u.id === share.userId);
+  if (!owner) return null;
+
+  const items: PublicWrappedItem[] = db.items
+    .filter((item) => item.userId === owner.id && item.year === share.year)
+    .map(({ userId: _omit, ...publicItem }) => publicItem);
+
+  return {
+    year: share.year,
+    owner: {
+      displayName: owner.displayName,
+      preferences: owner.preferences,
+    },
+    items,
+  };
 }

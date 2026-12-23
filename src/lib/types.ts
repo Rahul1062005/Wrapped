@@ -16,6 +16,7 @@ export type SectionKey =
 
 export type MediaSource =
   | "tmdb"
+  | "imdb"
   | "jikan"
   | "rawg"
   | "tvmaze"
@@ -99,3 +100,14 @@ export interface SafeUser {
   preferences: UserPreferences;
   createdAt: string;
 }
+
+export interface ShareLink {
+  id: string;
+  userId: string;
+  year: number;
+  token: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PublicWrappedItem = Omit<WrappedItem, "userId">;

@@ -80,6 +80,8 @@ export async function searchMedia(
 
   if (category === "movies") {
     if (tmdbKey) return searchTmdbMovies(q, tmdbKey);
+    const imdbResults = await searchImdbMovies(q);
+    if (imdbResults.length > 0) return imdbResults;
     return searchItunesMovies(q);
   }
 
@@ -110,7 +112,7 @@ async function searchTmdbMovies(
     )}&query=${encodeURIComponent(q)}&include_adult=false`,
     { next: { revalidate: 300 } }
   );
-  if (!res.ok) return searchItunesMovies(q);
+  if (!res.ok) return searchImdbMovies(q);
 
   const data = (await res.json()) as {
     results?: Array<{
@@ -130,6 +132,58 @@ async function searchTmdbMovies(
     posterUrl: m.poster_path ? `${TMDB_POSTER}${m.poster_path}` : null,
     subtitle: formatLang(m.original_language),
   }));
+}
+
+async function searchImdbMovies(q: string): Promise<MediaSearchResult[]> {
+  const normalized = q.trim().toLowerCase();
+  if (!normalized) return [];
+
+  const firstMatch = normalized.match(/[a-z0-9]/);
+  const firstChar = firstMatch ? firstMatch[0] : "_";
+  const slug = normalized.replace(/\s+/g, "_");
+
+  try {
+    const res = await fetch(
+      `https://v3.sg.media-imdb.com/suggestion/${encodeURIComponent(
+        firstChar
+      )}/${encodeURIComponent(slug)}.json`,
+      { next: { revalidate: 300 } }
+    );
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as {
+      d?: Array<{
+        id: string;
+        l: string;
+        q?: string;
+        qid?: string;
+        y?: number;
+        s?: string;
+        i?: { imageUrl?: string };
+      }>;
+    };
+
+    const raw = (data.d ?? []).filter((entry) => entry.id?.startsWith("tt"));
+    const movies = raw.filter(
+      (entry) =>
+        entry.qid === "movie" ||
+        entry.qid === "tvMovie" ||
+        entry.q === "feature" ||
+        entry.q === "TV movie"
+    );
+    const chosen = movies.length > 0 ? movies : raw;
+
+    return chosen.slice(0, 12).map((m) => ({
+      externalId: m.id,
+      source: "imdb",
+      title: m.l,
+      releaseYear: m.y ? String(m.y) : "—",
+      posterUrl: m.i?.imageUrl ?? null,
+      subtitle: m.s || (m.q === "feature" ? "Movie" : m.q),
+    }));
+  } catch {
+    return [];
+  }
 }
 
 async function searchItunesMovies(q: string): Promise<MediaSearchResult[]> {
@@ -351,6 +405,62 @@ async function searchSteamGames(q: string): Promise<MediaSearchResult[]> {
 /*                                FULL DETAILS                                */
 /* -------------------------------------------------------------------------- */
 
+export async function findYoutubeTrailerId(
+  title: string,
+  releaseYear?: string,
+  category?: CategoryId
+): Promise<string | null> {
+  const cleanTitle = title.trim();
+  if (!cleanTitle) return null;
+
+  const suffix = category === "games" ? "official trailer" : "official trailer";
+  const yearPart =
+    releaseYear && releaseYear !== "—" ? ` ${releaseYear.trim()}` : "";
+  const query = `${cleanTitle}${yearPart} ${suffix}`;
+
+  try {
+    const res = await fetch(
+      `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
+      {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+        signal: AbortSignal.timeout(4500),
+      }
+    );
+    if (!res.ok) return null;
+
+    const html = await res.text();
+    const re =
+      /"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"([^"]+)"/g;
+    const candidates = [...html.matchAll(re)].slice(0, 8).map((m) => ({
+      id: m[1],
+      title: m[2].toLowerCase(),
+    }));
+    if (candidates.length === 0) return null;
+
+    const lowerTitle = cleanTitle.toLowerCase();
+    const ranked = candidates.map((c, idx) => {
+      let score = 0;
+      if (c.title.includes(lowerTitle)) score += 3;
+      if (c.title.includes("official trailer")) score += 4;
+      else if (c.title.includes("trailer")) score += 2;
+      else if (c.title.includes("teaser")) score += 1;
+      if (c.title.includes("reaction") || c.title.includes("review")) score -= 4;
+      if (c.title.includes("breakdown") || c.title.includes("ending explained"))
+        score -= 4;
+      return { ...c, score, idx };
+    });
+
+    ranked.sort((a, b) => b.score - a.score || a.idx - b.idx);
+    return ranked[0]?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchMediaDetails(
   category: CategoryId,
   source: MediaSource,
@@ -359,33 +469,40 @@ export async function fetchMediaDetails(
   const tmdbKey = process.env.TMDB_API_KEY?.trim();
   const rawgKey = process.env.RAWG_API_KEY?.trim();
 
+  let details: MediaDetailsPayload | null = null;
+
   if (source === "tmdb" && tmdbKey) {
-    return category === "movies"
-      ? fetchTmdbMovieDetails(externalId, tmdbKey)
-      : fetchTmdbTvDetails(externalId, tmdbKey);
+    details =
+      category === "movies"
+        ? await fetchTmdbMovieDetails(externalId, tmdbKey)
+        : await fetchTmdbTvDetails(externalId, tmdbKey);
+  } else if (source === "imdb") {
+    details = await fetchImdbMovieDetails(externalId);
+  } else if (source === "itunes") {
+    details = await fetchItunesMovieDetails(externalId);
+  } else if (source === "tvmaze") {
+    details = await fetchTvmazeDetails(externalId);
+  } else if (source === "jikan") {
+    details = await fetchJikanDetails(externalId);
+  } else if (source === "rawg" && rawgKey) {
+    details = await fetchRawgDetails(externalId, rawgKey);
+  } else if (source === "steam") {
+    details = await fetchSteamDetails(externalId);
   }
 
-  if (source === "itunes") {
-    return fetchItunesMovieDetails(externalId);
+  if (details && !details.trailerYoutubeId) {
+    const ytId = await findYoutubeTrailerId(
+      details.title,
+      details.releaseYear,
+      category
+    );
+    if (ytId) {
+      details.trailerYoutubeId = ytId;
+      details.trailerUrl = `https://www.youtube.com/watch?v=${ytId}`;
+    }
   }
 
-  if (source === "tvmaze") {
-    return fetchTvmazeDetails(externalId);
-  }
-
-  if (source === "jikan") {
-    return fetchJikanDetails(externalId);
-  }
-
-  if (source === "rawg" && rawgKey) {
-    return fetchRawgDetails(externalId, rawgKey);
-  }
-
-  if (source === "steam") {
-    return fetchSteamDetails(externalId);
-  }
-
-  return null;
+  return details;
 }
 
 async function fetchTmdbMovieDetails(
@@ -573,6 +690,107 @@ async function fetchTmdbTvDetails(
     trailerUrl: trailer?.key
       ? `https://www.youtube.com/watch?v=${trailer.key}`
       : null,
+  };
+}
+
+async function fetchImdbMovieDetails(
+  id: string
+): Promise<MediaDetailsPayload | null> {
+  if (!/^tt\d+$/.test(id)) return null;
+
+  const res = await fetch(
+    `https://v3.sg.media-imdb.com/suggestion/t/${encodeURIComponent(id)}.json`,
+    { next: { revalidate: 3600 } }
+  );
+  if (!res.ok) return null;
+
+  const data = (await res.json()) as {
+    d?: Array<{
+      id: string;
+      l: string;
+      y?: number;
+      s?: string;
+      i?: { imageUrl?: string };
+    }>;
+  };
+
+  const entry = data.d?.find((item) => item.id === id) ?? data.d?.[0];
+  if (!entry) return null;
+
+  const title = entry.l;
+  const releaseYear = entry.y ? String(entry.y) : "—";
+  const cast: CastMember[] = (entry.s ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .map((name, idx) => ({
+      name,
+      role: idx === 0 ? "Lead" : "Cast",
+      imageUrl: null,
+    }));
+
+  let synopsis = "No synopsis available.";
+  let creator: string | undefined;
+
+  // Enrich synopsis & director from Wikipedia when available
+  try {
+    const searchQuery =
+      releaseYear !== "—" ? `${title} ${releaseYear} film` : `${title} film`;
+    const wikiSearchRes = await fetch(
+      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+        searchQuery
+      )}&format=json&srlimit=1`,
+      { headers: { "User-Agent": "WrappedApp/0.1" } }
+    );
+    if (wikiSearchRes.ok) {
+      const searchJson = (await wikiSearchRes.json()) as {
+        query?: { search?: Array<{ title?: string }> };
+      };
+      const wikiTitle = searchJson.query?.search?.[0]?.title;
+      const titleWord = title.toLowerCase().split(/\s+/).find((w) => w.length > 2);
+      if (
+        wikiTitle &&
+        (!titleWord || wikiTitle.toLowerCase().includes(titleWord))
+      ) {
+        const sumRes = await fetch(
+          `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+            wikiTitle.replace(/\s+/g, "_")
+          )}`,
+          { headers: { "User-Agent": "WrappedApp/0.1" } }
+        );
+        if (sumRes.ok) {
+          const sumJson = (await sumRes.json()) as { extract?: string };
+          if (sumJson.extract?.trim()) {
+            synopsis = sumJson.extract.trim();
+            const dirMatch = synopsis.match(
+              /directed by ([A-Z][A-Za-z .'-]+?)(?:,|;|\.| who | and (?:co-)?written| and produced| and edited| written | from | based )/
+            );
+            if (dirMatch?.[1]) {
+              creator = dirMatch[1].trim();
+              if (!cast.some((c) => c.name === creator)) {
+                cast.push({ name: creator, role: "Director", imageUrl: null });
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // Keep IMDb metadata if Wikipedia lookup fails
+  }
+
+  return {
+    externalId: entry.id,
+    source: "imdb",
+    title,
+    releaseYear,
+    creator,
+    genres: [],
+    synopsis,
+    posterUrl: entry.i?.imageUrl ?? null,
+    cast,
+    trailerYoutubeId: null,
+    trailerUrl: null,
   };
 }
 

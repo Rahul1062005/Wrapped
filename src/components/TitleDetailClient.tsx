@@ -3,10 +3,14 @@
 import {
   ArrowLeft,
   Calendar,
+  Check,
   ExternalLink,
+  FolderInput,
   Globe,
   Link2,
+  NotebookPen,
   Play,
+  Repeat,
   Trash2,
   User,
   Users,
@@ -16,7 +20,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SECTIONS, getCategoryMeta } from "@/lib/catalog";
-import type { SafeUser, WrappedItem } from "@/lib/types";
+import type { SafeUser, SectionKey, WrappedItem } from "@/lib/types";
 
 interface TitleDetailClientProps {
   user: SafeUser;
@@ -41,6 +45,11 @@ export function TitleDetailClient({
   const [editingTrailer, setEditingTrailer] = useState(false);
   const [trailerInput, setTrailerInput] = useState(initialItem.trailerUrl ?? "");
   const [savingTrailer, setSavingTrailer] = useState(false);
+  const [noteInput, setNoteInput] = useState(initialItem.personalNote ?? "");
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteSaved, setNoteSaved] = useState(false);
+  const [updatingMeta, setUpdatingMeta] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   // Sync user's saved theme palette & light/dark mode
@@ -60,30 +69,109 @@ export function TitleDetailClient({
   }, [theaterOpen]);
 
   const catMeta = getCategoryMeta(item.category);
+  const availableSections = SECTIONS.filter(
+    (s) => !s.categories || s.categories.includes(item.category)
+  );
   const sectionMeta = SECTIONS.find((s) => s.key === item.section);
   const sectionTitle = sectionMeta ? sectionMeta.getTitle(item.year) : item.section;
+  const rewatchLabel = item.category === "games" ? "Replay" : "Rewatch";
+  const allowRewatchToggle =
+    !user.preferences.noRewatchesRule || Boolean(item.isRewatch);
+  const noteDirty = noteInput.trim() !== (item.personalNote ?? "").trim();
 
   const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
     `${item.title} ${item.releaseYear !== "—" ? item.releaseYear : ""} official trailer`
   )}`;
   const externalTrailerLink = item.trailerUrl || youtubeSearchUrl;
 
-  async function handleSaveTrailer(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingTrailer(true);
+  async function patchItem(
+    payload: Record<string, unknown>,
+    fallbackError: string
+  ): Promise<WrappedItem | null> {
+    setActionError(null);
     try {
       const res = await fetch(`/api/items/${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trailerUrl: trailerInput.trim() || null }),
+        body: JSON.stringify(payload),
       });
-      if (res.ok) {
-        const data = (await res.json()) as { item?: WrappedItem };
-        if (data.item) setItem(data.item);
+      const data = (await res.json()) as {
+        item?: WrappedItem;
+        error?: string;
+      };
+      if (!res.ok || !data.item) {
+        setActionError(data.error || fallbackError);
+        return null;
+      }
+      setItem(data.item);
+      return data.item;
+    } catch {
+      setActionError(fallbackError);
+      return null;
+    }
+  }
+
+  async function handleSaveTrailer(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingTrailer(true);
+    try {
+      const updated = await patchItem(
+        { trailerUrl: trailerInput.trim() || null },
+        "Could not save trailer link."
+      );
+      if (updated) {
+        setTrailerInput(updated.trailerUrl ?? "");
         setEditingTrailer(false);
       }
     } finally {
       setSavingTrailer(false);
+    }
+  }
+
+  async function handleSectionChange(nextSection: SectionKey) {
+    if (nextSection === item.section) return;
+    setUpdatingMeta(true);
+    try {
+      const updated = await patchItem(
+        { section: nextSection },
+        "Could not move title to that section."
+      );
+      if (updated) {
+        router.refresh();
+      }
+    } finally {
+      setUpdatingMeta(false);
+    }
+  }
+
+  async function handleToggleRewatch() {
+    setUpdatingMeta(true);
+    try {
+      await patchItem(
+        { isRewatch: !item.isRewatch },
+        `Could not update ${rewatchLabel.toLowerCase()} tag.`
+      );
+    } finally {
+      setUpdatingMeta(false);
+    }
+  }
+
+  async function handleSaveNote(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingNote(true);
+    setNoteSaved(false);
+    try {
+      const updated = await patchItem(
+        { personalNote: noteInput.trim() },
+        "Could not save your personal note."
+      );
+      if (updated) {
+        setNoteInput(updated.personalNote ?? "");
+        setNoteSaved(true);
+        setTimeout(() => setNoteSaved(false), 2000);
+      }
+    } finally {
+      setSavingNote(false);
     }
   }
 
@@ -215,6 +303,57 @@ export function TitleDetailClient({
                   ))}
                 </div>
               )}
+
+              {/* Quick Organization Controls */}
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/85 px-3 py-1.5 text-xs text-[var(--text-secondary)] transition focus-within:border-[var(--accent)]">
+                  <FolderInput className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span className="font-mono-label text-[10px] tracking-[0.14em] uppercase">
+                    Section
+                  </span>
+                  <select
+                    aria-label="Move to section"
+                    value={item.section}
+                    disabled={updatingMeta}
+                    onChange={(e) =>
+                      void handleSectionChange(e.target.value as SectionKey)
+                    }
+                    className="cursor-pointer bg-transparent pr-1 text-xs font-medium text-[var(--text-primary)] focus:outline-none disabled:opacity-50"
+                  >
+                    {availableSections.map((sec) => (
+                      <option
+                        key={sec.key}
+                        value={sec.key}
+                        className="bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      >
+                        {sec.getTitle(item.year)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {allowRewatchToggle && (
+                  <button
+                    type="button"
+                    disabled={updatingMeta}
+                    onClick={() => void handleToggleRewatch()}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
+                      item.isRewatch
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/85 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Repeat className="h-3.5 w-3.5" />
+                    {item.isRewatch
+                      ? `${rewatchLabel} (On)`
+                      : `Mark as ${rewatchLabel}`}
+                  </button>
+                )}
+              </div>
+
+              {actionError && (
+                <p className="mt-3 text-xs text-rose-400">{actionError}</p>
+              )}
             </div>
 
             {/* Synopsis */}
@@ -225,6 +364,60 @@ export function TitleDetailClient({
               <p className="mt-3 text-sm leading-relaxed text-[var(--text-primary)]/90 sm:text-[15px]">
                 {item.synopsis}
               </p>
+            </div>
+
+            {/* Personal Note */}
+            <div className="border-t border-[var(--border-subtle)] pt-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <NotebookPen className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <p className="font-mono-label text-[10px] tracking-[0.22em] uppercase">
+                    PERSONAL NOTE
+                  </p>
+                </div>
+                {noteSaved && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
+                    <Check className="h-3 w-3" />
+                    Saved
+                  </span>
+                )}
+              </div>
+
+              <form onSubmit={handleSaveNote} className="mt-3 space-y-2.5">
+                <textarea
+                  value={noteInput}
+                  onChange={(e) => {
+                    setNoteInput(e.target.value);
+                    if (noteSaved) setNoteSaved(false);
+                  }}
+                  rows={3}
+                  placeholder={`Write a quick thought, favorite moment, or memory about ${item.title}...`}
+                  className="w-full resize-y rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                />
+                {(noteDirty || savingNote) && (
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={savingNote}
+                      onClick={() => setNoteInput(item.personalNote ?? "")}
+                      className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingNote}
+                      className="rounded-lg px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-50"
+                      style={{
+                        backgroundColor: "var(--accent)",
+                        color: "var(--accent-contrast)",
+                      }}
+                    >
+                      {savingNote ? "Saving..." : "Save Note"}
+                    </button>
+                  </div>
+                )}
+              </form>
             </div>
 
             {/* Cast & Credits with Actor Photos */}
@@ -341,7 +534,7 @@ export function TitleDetailClient({
                 <button
                   type="button"
                   onClick={() => setTheaterOpen(true)}
-                  className="group relative mt-4 aspect-video w-full max-w-xl overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-black text-left shadow-xl transition hover:border-[var(--accent)]"
+                  className="group relative mt-4 aspect-video w-full max-w-2xl overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-black text-left shadow-xl transition hover:border-[var(--accent)]"
                 >
                   <img
                     src={`https://i.ytimg.com/vi/${item.trailerYoutubeId}/hqdefault.jpg`}
