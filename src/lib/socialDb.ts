@@ -5,8 +5,10 @@ import type {
   ConversationSummary,
   DirectMessage,
   FriendActivityItem,
+  PersonalAward,
   PublicProfileSummary,
   PublicWrappedItem,
+  TasteMatchResult,
   ThemePalette,
   UserPreferences,
 } from "./types";
@@ -564,4 +566,192 @@ export async function deleteOwnMessage(
     }
   );
   return Array.isArray(rows) && rows.length > 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/*                              PERSONAL AWARDS                               */
+/* -------------------------------------------------------------------------- */
+
+interface SbAwardRow {
+  id: string;
+  user_id: string;
+  year: number;
+  award_name: string;
+  item_id: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+function mapAwardRow(r: SbAwardRow): PersonalAward {
+  return {
+    id: r.id,
+    year: r.year,
+    awardName: r.award_name,
+    itemId: r.item_id,
+    note: r.note ?? undefined,
+    createdAt: r.created_at,
+  };
+}
+
+export async function getAwardsForUser(
+  userId: string,
+  year?: number
+): Promise<PersonalAward[]> {
+  const sb = getSupabaseConfig();
+  if (!sb) return [];
+
+  const filter = year
+    ? `user_id=eq.${encodeURIComponent(userId)}&year=eq.${year}`
+    : `user_id=eq.${encodeURIComponent(userId)}`;
+
+  const rows = await sbFetch<SbAwardRow[]>(
+    sb,
+    `wrapped_awards?${filter}&select=*&order=created_at.asc`
+  );
+  return (rows ?? []).map(mapAwardRow);
+}
+
+export async function createAwardForUser(
+  userId: string,
+  input: { year: number; awardName: string; itemId?: string | null; note?: string }
+): Promise<PersonalAward> {
+  const sb = getSupabaseConfig();
+  if (!sb) throw new Error("CLOUD_REQUIRED");
+
+  const rows = await sbFetch<SbAwardRow[]>(sb, "wrapped_awards", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({
+      id: crypto.randomUUID(),
+      user_id: userId,
+      year: input.year,
+      award_name: input.awardName.trim().slice(0, 80),
+      item_id: input.itemId ?? null,
+      note: input.note?.trim().slice(0, 240) || null,
+      created_at: new Date().toISOString(),
+    }),
+  });
+  return mapAwardRow(rows[0]);
+}
+
+export async function deleteAwardForUser(
+  userId: string,
+  awardId: string
+): Promise<boolean> {
+  const sb = getSupabaseConfig();
+  if (!sb) return false;
+
+  const rows = await sbFetch<SbAwardRow[]>(
+    sb,
+    `wrapped_awards?id=eq.${encodeURIComponent(awardId)}&user_id=eq.${encodeURIComponent(userId)}`,
+    {
+      method: "DELETE",
+      headers: { Prefer: "return=representation" },
+    }
+  );
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                TASTE MATCH                                 */
+/* -------------------------------------------------------------------------- */
+
+function normKey(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "").trim();
+}
+
+export function computeTasteMatch(
+  viewerItems: Array<{
+    title: string;
+    genres: string[];
+    creator?: string;
+    rating?: number | null;
+  }>,
+  ownerItems: Array<{
+    title: string;
+    genres: string[];
+    creator?: string;
+    rating?: number | null;
+  }>
+): TasteMatchResult {
+  if (viewerItems.length === 0 || ownerItems.length === 0) {
+    return {
+      score: null,
+      sharedTitles: [],
+      sharedGenres: [],
+      sharedCreators: [],
+    };
+  }
+
+  const viewerTitleMap = new Map<string, { title: string; rating?: number | null }>();
+  for (const i of viewerItems) {
+    const k = normKey(i.title);
+    if (k) viewerTitleMap.set(k, { title: i.title, rating: i.rating });
+  }
+  const ownerTitleMap = new Map<string, { title: string; rating?: number | null }>();
+  for (const i of ownerItems) {
+    const k = normKey(i.title);
+    if (k) ownerTitleMap.set(k, { title: i.title, rating: i.rating });
+  }
+
+  const sharedTitles: string[] = [];
+  let ratingAgreement = 0;
+  let ratingPairs = 0;
+  for (const [k, v] of viewerTitleMap.entries()) {
+    const o = ownerTitleMap.get(k);
+    if (o) {
+      sharedTitles.push(o.title);
+      if (typeof v.rating === "number" && typeof o.rating === "number") {
+        ratingPairs += 1;
+        ratingAgreement += Math.max(0, 1 - Math.abs(v.rating - o.rating) / 10);
+      }
+    }
+  }
+
+  const viewerGenres = new Set(viewerItems.flatMap((i) => i.genres.map((g) => g.trim()).filter(Boolean)));
+  const ownerGenres = new Set(ownerItems.flatMap((i) => i.genres.map((g) => g.trim()).filter(Boolean)));
+  const sharedGenres = Array.from(ownerGenres).filter((g) =>
+    Array.from(viewerGenres).some((vg) => vg.toLowerCase() === g.toLowerCase())
+  );
+
+  const viewerCreators = new Set(
+    viewerItems.map((i) => i.creator?.trim()).filter((c): c is string => Boolean(c))
+  );
+  const ownerCreators = new Set(
+    ownerItems.map((i) => i.creator?.trim()).filter((c): c is string => Boolean(c))
+  );
+  const sharedCreators = Array.from(ownerCreators).filter((c) =>
+    Array.from(viewerCreators).some((vc) => vc.toLowerCase() === c.toLowerCase())
+  );
+
+  const minTitles = Math.max(1, Math.min(viewerTitleMap.size, ownerTitleMap.size));
+  const titleRatio = Math.min(1, sharedTitles.length / minTitles);
+
+  const genreUnion = new Set([
+    ...Array.from(viewerGenres).map((g) => g.toLowerCase()),
+    ...Array.from(ownerGenres).map((g) => g.toLowerCase()),
+  ]).size;
+  const genreRatio = genreUnion > 0 ? sharedGenres.length / genreUnion : 0;
+
+  const creatorUnion = new Set([
+    ...Array.from(viewerCreators).map((c) => c.toLowerCase()),
+    ...Array.from(ownerCreators).map((c) => c.toLowerCase()),
+  ]).size;
+  const creatorRatio = creatorUnion > 0 ? Math.min(1, (sharedCreators.length / creatorUnion) * 2.5) : 0;
+
+  const ratingBonus = ratingPairs > 0 ? ratingAgreement / ratingPairs : 0.5;
+
+  // Weighted score capped cleanly between 0 and 100
+  let weighted =
+    titleRatio * 0.5 + genreRatio * 0.25 + creatorRatio * 0.1 + ratingBonus * 0.15;
+  if (sharedTitles.length === 0 && sharedGenres.length === 0 && sharedCreators.length === 0) {
+    weighted = 0;
+  }
+
+  return {
+    score: Math.min(99, Math.max(0, Math.round(weighted * 100))),
+    sharedTitles: sharedTitles.slice(0, 6),
+    sharedGenres: sharedGenres.slice(0, 6),
+    sharedCreators: sharedCreators.slice(0, 4),
+  };
 }

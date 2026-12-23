@@ -3,6 +3,7 @@ import { ProfileHubClient } from "@/components/ProfileHubClient";
 import { getSessionUserId } from "@/lib/auth";
 import { findUserById, getAllUserItems } from "@/lib/db";
 import {
+  getAwardsForUser,
   getConnectionsForUser,
   getConversations,
   getFriendActivity,
@@ -23,13 +24,14 @@ export default async function ProfilePage({
   if (!user) redirect("/");
 
   const sp = await searchParams;
-  const [items, connections, activity, conversations, unreadCount] =
+  const [items, connections, activity, conversations, unreadCount, awards] =
     await Promise.all([
       getAllUserItems(user.id),
       getConnectionsForUser(user.id),
       getFriendActivity(user.id),
       getConversations(user.id),
       getUnreadMessageCount(user.id),
+      getAwardsForUser(user.id),
     ]);
 
   const initialTab =
@@ -37,6 +39,8 @@ export default async function ProfilePage({
       ? "messages"
       : sp.tab === "friends"
       ? "friends"
+      : sp.tab === "awards"
+      ? "awards"
       : sp.tab === "edit"
       ? "edit"
       : "overview";
@@ -45,6 +49,7 @@ export default async function ProfilePage({
     <ProfileHubClient
       initialUser={user}
       items={items}
+      initialAwards={awards}
       initialFollowing={connections.following}
       initialFollowers={connections.followers}
       initialActivity={activity}

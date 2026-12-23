@@ -12,6 +12,7 @@ import {
   Play,
   Sparkles,
   Star,
+  Trophy,
   User,
   UserCheck,
   UserPlus,
@@ -29,8 +30,10 @@ import {
 } from "@/lib/catalog";
 import type {
   CategoryId,
+  PersonalAward,
   PublicProfileSummary,
   PublicWrappedItem,
+  TasteMatchResult,
   UserPreferences,
 } from "@/lib/types";
 import { FriendsModal } from "./FriendsModal";
@@ -43,6 +46,8 @@ interface PublicProfileClientProps {
   years: number[];
   preferences: UserPreferences;
   items: PublicWrappedItem[];
+  awards: PersonalAward[];
+  tasteMatch: TasteMatchResult | null;
   privateBlocked: boolean;
   viewerUserId: string | null;
 }
@@ -58,6 +63,8 @@ export function PublicProfileClient({
   years,
   preferences,
   items,
+  awards,
+  tasteMatch,
   privateBlocked,
   viewerUserId,
 }: PublicProfileClientProps) {
@@ -220,6 +227,26 @@ export function PublicProfileClient({
                   </span>
                 )}
               </div>
+
+              {/* Taste Match % Compatibility Badge */}
+              {tasteMatch && tasteMatch.score !== null && (
+                <div className="mt-3 inline-flex flex-wrap items-center gap-2 rounded-xl border border-[var(--accent)]/45 bg-[var(--accent-soft)]/50 px-3 py-1.5 text-xs">
+                  <span className="inline-flex items-center gap-1 font-extrabold text-[var(--accent)]">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {tasteMatch.score}% Taste Match
+                  </span>
+                  {(tasteMatch.sharedTitles.length > 0 ||
+                    tasteMatch.sharedGenres.length > 0) && (
+                    <span className="text-[11px] text-[var(--text-secondary)]">
+                      You both love{" "}
+                      {[
+                        ...tasteMatch.sharedTitles.slice(0, 2),
+                        ...tasteMatch.sharedGenres.slice(0, 2),
+                      ].join(", ")}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -436,6 +463,61 @@ export function PublicProfileClient({
               </div>
 
               <div className="mt-8 space-y-5">
+                {/* Personal Awards Showcase for Selected Year */}
+                {awards.filter((a) => a.year === selectedYear).length > 0 && (
+                  <div className="mb-8 rounded-2xl border border-amber-400/35 bg-[var(--bg-elevated)]/65 p-5">
+                    <p className="font-mono-label mb-3.5 flex items-center gap-1.5 text-[10px] tracking-[0.22em] text-amber-300 uppercase">
+                      <Trophy className="h-3.5 w-3.5" />
+                      {selectedYear} PERSONAL AWARDS
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {awards
+                        .filter((a) => a.year === selectedYear)
+                        .map((award) => {
+                          const winner = items.find((i) => i.id === award.itemId);
+                          return (
+                            <button
+                              key={award.id}
+                              type="button"
+                              onClick={() => {
+                                if (winner) {
+                                  setShowTrailer(false);
+                                  setSelectedItem(winner);
+                                }
+                              }}
+                              className="flex items-center gap-3 rounded-xl border border-amber-400/30 bg-[var(--bg-primary)]/60 p-2.5 text-left transition hover:border-amber-400"
+                            >
+                              {winner?.posterUrl ? (
+                                <img
+                                  src={winner.posterUrl}
+                                  alt={winner.title}
+                                  className="h-14 w-10 shrink-0 rounded object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-14 w-10 shrink-0 items-center justify-center rounded bg-amber-400/10 text-amber-300">
+                                  <Trophy className="h-4 w-4" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="font-mono-label truncate text-[9px] font-semibold tracking-[0.12em] text-amber-300 uppercase">
+                                  {award.awardName}
+                                </p>
+                                <p className="truncate text-xs font-bold text-[var(--text-primary)]">
+                                  {winner ? winner.title : "Winner"}
+                                </p>
+                                {award.note && (
+                                  <p className="truncate text-[10px] text-[var(--text-muted)]">
+                                    {award.note}
+                                  </p>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+
                 {categorySections.map((sec) => {
                   const secItems = yearItems.filter(
                     (i) => i.category === activeCategory && i.section === sec.key

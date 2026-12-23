@@ -16,6 +16,7 @@ import {
   Share2,
   Star,
   Trash2,
+  Trophy,
   UserCheck,
   UserPlus,
   Users,
@@ -28,6 +29,7 @@ import type {
   ConversationSummary,
   DirectMessage,
   FriendActivityItem,
+  PersonalAward,
   PublicProfileSummary,
   SafeUser,
   WrappedItem,
@@ -38,14 +40,25 @@ import { StatsModal } from "./StatsModal";
 interface ProfileHubClientProps {
   initialUser: SafeUser;
   items: WrappedItem[];
+  initialAwards: PersonalAward[];
   initialFollowing: PublicProfileSummary[];
   initialFollowers: PublicProfileSummary[];
   initialActivity: FriendActivityItem[];
   initialConversations: ConversationSummary[];
   initialUnreadCount: number;
-  initialTab: "overview" | "friends" | "messages" | "edit";
+  initialTab: "overview" | "awards" | "friends" | "messages" | "edit";
   initialDmHandle: string | null;
 }
+
+const AWARD_PRESETS = [
+  "Best Soundtrack",
+  "Best Plot Twist",
+  "Best Boss Fight",
+  "Biggest Cry",
+  "Best Cinematography",
+  "Best Ending",
+  "Hidden Gem",
+];
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -56,6 +69,7 @@ function getInitials(name: string): string {
 export function ProfileHubClient({
   initialUser,
   items,
+  initialAwards,
   initialFollowing,
   initialFollowers,
   initialActivity,
@@ -66,9 +80,15 @@ export function ProfileHubClient({
 }: ProfileHubClientProps) {
   const router = useRouter();
   const [user, setUser] = useState<SafeUser>(initialUser);
-  const [tab, setTab] = useState<"overview" | "friends" | "messages" | "edit">(
-    initialTab
-  );
+  const [tab, setTab] = useState<
+    "overview" | "awards" | "friends" | "messages" | "edit"
+  >(initialTab);
+  const [awards, setAwards] = useState<PersonalAward[]>(initialAwards);
+  const [awardYear, setAwardYear] = useState<number>(initialUser.activeYear);
+  const [awardName, setAwardName] = useState("");
+  const [awardItemId, setAwardItemId] = useState("");
+  const [awardNote, setAwardNote] = useState("");
+  const [savingAward, setSavingAward] = useState(false);
 
   // Social state
   const [following, setFollowing] =
@@ -321,6 +341,42 @@ export function ProfileHubClient({
     }
   }
 
+  async function handleCreateAward(e: React.FormEvent) {
+    e.preventDefault();
+    if (!awardName.trim() || savingAward) return;
+    setSavingAward(true);
+    try {
+      const res = await fetch("/api/awards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          year: awardYear,
+          awardName: awardName.trim(),
+          itemId: awardItemId || null,
+          note: awardNote.trim() || undefined,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { award: PersonalAward };
+        setAwards((prev) => [...prev, data.award]);
+        setAwardName("");
+        setAwardItemId("");
+        setAwardNote("");
+      }
+    } finally {
+      setSavingAward(false);
+    }
+  }
+
+  async function handleDeleteAward(id: string) {
+    const res = await fetch(`/api/awards?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      setAwards((prev) => prev.filter((a) => a.id !== id));
+    }
+  }
+
   const profileUrlPath = `/u/${user.handle}`;
 
   return (
@@ -503,6 +559,10 @@ export function ProfileHubClient({
           {(
             [
               { id: "overview", label: "Overview" },
+              {
+                id: "awards",
+                label: awards.length > 0 ? `Awards (${awards.length})` : "Awards",
+              },
               {
                 id: "friends",
                 label: `Friends (${following.length})`,
@@ -699,6 +759,188 @@ export function ProfileHubClient({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* AWARDS TAB (Personal Oscars) */}
+          {tab === "awards" && (
+            <div className="grid gap-8 lg:grid-cols-12">
+              <form
+                onSubmit={handleCreateAward}
+                className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75 p-5 lg:col-span-5"
+              >
+                <div>
+                  <p className="font-mono-label flex items-center gap-1.5 text-[10px] tracking-[0.2em] text-amber-300 uppercase">
+                    <Trophy className="h-3.5 w-3.5" />
+                    CREATE AWARD
+                  </p>
+                  <h2 className="font-display-wide mt-1 text-base font-bold text-[var(--text-primary)]">
+                    Personal {awardYear} Awards
+                  </h2>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {AWARD_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setAwardName(preset)}
+                      className={`rounded-md border px-2 py-1 text-[10px] font-medium transition ${
+                        awardName === preset
+                          ? "border-amber-400 bg-amber-400/15 text-amber-300"
+                          : "border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-amber-400/50 hover:text-amber-300"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
+                <div>
+                  <label className="font-mono-label mb-1 block text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
+                    Award Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={80}
+                    value={awardName}
+                    onChange={(e) => setAwardName(e.target.value)}
+                    placeholder="e.g. Best Soundtrack"
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="font-mono-label mb-1 block text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
+                      Year
+                    </label>
+                    <select
+                      value={awardYear}
+                      onChange={(e) => {
+                        setAwardYear(Number(e.target.value));
+                        setAwardItemId("");
+                      }}
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:outline-none"
+                    >
+                      {user.years.map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="col-span-2">
+                    <label className="font-mono-label mb-1 block text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
+                      Winner
+                    </label>
+                    <select
+                      value={awardItemId}
+                      onChange={(e) => setAwardItemId(e.target.value)}
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:outline-none"
+                    >
+                      <option value="">Pick a title...</option>
+                      {items
+                        .filter((i) => i.year === awardYear)
+                        .map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.title} ({i.category})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-mono-label mb-1 block text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
+                    Why it won (optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={240}
+                    value={awardNote}
+                    onChange={(e) => setAwardNote(e.target.value)}
+                    placeholder="e.g. That final episode score gave me chills."
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingAward || !awardName.trim()}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-black transition hover:bg-amber-300 disabled:opacity-50"
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                  {savingAward ? "Saving..." : "Crown Winner"}
+                </button>
+              </form>
+
+              <div className="space-y-4 lg:col-span-7">
+                <p className="font-mono-label text-[11px] tracking-[0.22em] text-amber-300 uppercase">
+                  YOUR AWARD WINNERS ({awards.filter((a) => a.year === awardYear).length} IN {awardYear})
+                </p>
+
+                {awards.filter((a) => a.year === awardYear).length > 0 ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {awards
+                      .filter((a) => a.year === awardYear)
+                      .map((award) => {
+                        const winner = items.find((i) => i.id === award.itemId);
+                        return (
+                          <div
+                            key={award.id}
+                            className="group relative flex items-start gap-3.5 rounded-2xl border border-amber-400/40 bg-[var(--bg-elevated)]/80 p-3.5 shadow-[0_0_24px_rgba(251,191,36,0.08)]"
+                          >
+                            {winner?.posterUrl ? (
+                              <img
+                                src={winner.posterUrl}
+                                alt={winner.title}
+                                className="h-20 w-14 shrink-0 rounded-lg border border-amber-400/40 object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-20 w-14 shrink-0 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-400/10 text-amber-300">
+                                <Trophy className="h-6 w-6" />
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="font-mono-label text-[10px] font-semibold tracking-[0.12em] text-amber-300 uppercase">
+                                {award.awardName}
+                              </p>
+                              <p className="mt-1 truncate text-sm font-bold text-[var(--text-primary)]">
+                                {winner ? winner.title : "Open Category"}
+                              </p>
+                              {award.note && (
+                                <p className="mt-1 line-clamp-2 text-[11px] text-[var(--text-secondary)]">
+                                  {award.note}
+                                </p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteAward(award.id)}
+                              title="Remove award"
+                              className="rounded-md p-1 text-[var(--text-muted)] opacity-60 transition hover:bg-rose-500/10 hover:text-rose-400 hover:opacity-100"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/35 px-6 py-16 text-center">
+                    <Trophy className="mx-auto h-7 w-7 text-amber-300/60" />
+                    <p className="mt-3 text-sm font-semibold text-[var(--text-primary)]">
+                      No {awardYear} awards yet
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      Pick a preset like &ldquo;Best Soundtrack&rdquo; or invent your own award on the left!
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

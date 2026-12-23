@@ -185,3 +185,19 @@ export interface ShareLink {
 }
 
 export type PublicWrappedItem = Omit<WrappedItem, "userId">;
+
+export interface PersonalAward {
+  id: string;
+  year: number;
+  awardName: string;
+  itemId: string | null;
+  note?: string;
+  createdAt: string;
+}
+
+export interface TasteMatchResult {
+  score: number | null; // 0..100, null when either archive is empty
+  sharedTitles: string[];
+  sharedGenres: string[];
+  sharedCreators: string[];
+}

@@ -90,6 +90,19 @@ create index if not exists idx_wrapped_messages_pair
 create index if not exists idx_wrapped_messages_recipient_unread
   on public.wrapped_messages (recipient_id, read_at) where read_at is null;
 
+create table if not exists public.wrapped_awards (
+  id uuid primary key,
+  user_id uuid not null references public.wrapped_users(id) on delete cascade,
+  year integer not null,
+  award_name text not null,
+  item_id uuid references public.wrapped_items(id) on delete set null,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_wrapped_awards_user_year
+  on public.wrapped_awards (user_id, year);
+
 -- Enable Row Level Security with no public policies so only the server-side
 -- service role key can read/write directly.
 alter table public.wrapped_users enable row level security;
@@ -97,3 +110,4 @@ alter table public.wrapped_items enable row level security;
 alter table public.wrapped_share_links enable row level security;
 alter table public.wrapped_follows enable row level security;
 alter table public.wrapped_messages enable row level security;
+alter table public.wrapped_awards enable row level security;
