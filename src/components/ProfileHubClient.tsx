@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  BarChart3,
   Check,
   Copy,
   Crown,
@@ -12,6 +13,7 @@ import {
   Search,
   Send,
   Settings,
+  Share2,
   Star,
   Trash2,
   UserCheck,
@@ -30,6 +32,8 @@ import type {
   SafeUser,
   WrappedItem,
 } from "@/lib/types";
+import { ShareModal } from "./ShareModal";
+import { StatsModal } from "./StatsModal";
 
 interface ProfileHubClientProps {
   initialUser: SafeUser;
@@ -100,6 +104,8 @@ export function ProfileHubClient({
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [profileErr, setProfileErr] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [statsYear, setStatsYear] = useState<number | null>(null);
+  const [shareYear, setShareYear] = useState<number | null>(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -330,6 +336,24 @@ export function ProfileHubClient({
         </Link>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setStatsYear(user.activeYear)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="hidden sm:inline">Stats</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShareYear(user.activeYear)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+          >
+            <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="hidden sm:inline">Share</span>
+          </button>
+
           <button
             type="button"
             onClick={() => void handleCopyProfileLink()}
@@ -605,6 +629,24 @@ export function ProfileHubClient({
                             Empty archive
                           </span>
                         )}
+                      </div>
+                      <div className="mt-4 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
+                        <button
+                          type="button"
+                          onClick={() => setStatsYear(yr)}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+                        >
+                          <BarChart3 className="h-3 w-3 text-[var(--accent)]" />
+                          Stats
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShareYear(yr)}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+                        >
+                          <Share2 className="h-3 w-3 text-[var(--accent)]" />
+                          Share
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -1191,6 +1233,40 @@ export function ProfileHubClient({
           )}
         </div>
       </main>
+
+      {/* Stats & Story Card Modal */}
+      <StatsModal
+        open={statsYear !== null}
+        onClose={() => setStatsYear(null)}
+        displayName={user.displayName}
+        year={statsYear ?? user.activeYear}
+        palette={user.preferences.palette}
+        items={items.filter((i) => i.year === (statsYear ?? user.activeYear))}
+      />
+
+      {/* Share Links Modal */}
+      <ShareModal
+        open={shareYear !== null}
+        onClose={() => setShareYear(null)}
+        displayName={user.displayName}
+        handle={user.handle}
+        isPublic={user.isPublic}
+        year={shareYear ?? user.activeYear}
+        onTogglePublic={async (next) => {
+          const res = await fetch("/api/user/preferences", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ isPublic: next }),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as { user?: SafeUser };
+            if (data.user) {
+              setUser(data.user);
+              setIsPublic(data.user.isPublic);
+            }
+          }
+        }}
+      />
     </div>
   );
 }

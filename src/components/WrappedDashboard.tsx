@@ -2,13 +2,11 @@
 
 import {
   ArrowLeftRight,
-  BarChart3,
   Calendar,
   Dices,
   Plus,
   Search,
   Settings,
-  Share2,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -31,8 +29,6 @@ import { CompareYearsModal } from "./CompareYearsModal";
 import { LongArrow } from "./LongArrow";
 import { SectionBanner } from "./SectionBanner";
 import { SettingsDrawer } from "./SettingsDrawer";
-import { ShareModal } from "./ShareModal";
-import { StatsModal } from "./StatsModal";
 import { SurpriseMeModal } from "./SurpriseMeModal";
 
 interface WrappedDashboardProps {
@@ -66,8 +62,6 @@ export function WrappedDashboard({
   );
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
-  const [statsOpen, setStatsOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [surpriseOpen, setSurpriseOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -240,8 +234,6 @@ export function WrappedDashboard({
   useEffect(() => {
     const anyModalOpen =
       settingsOpen ||
-      shareOpen ||
-      statsOpen ||
       compareOpen ||
       surpriseOpen ||
       Boolean(addModalSection);
@@ -279,8 +271,6 @@ export function WrappedDashboard({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     settingsOpen,
-    shareOpen,
-    statsOpen,
     compareOpen,
     surpriseOpen,
     addModalSection,
@@ -510,18 +500,6 @@ export function WrappedDashboard({
             )}
           </Link>
 
-          {/* Stats Button */}
-          <button
-            type="button"
-            onClick={() => setStatsOpen(true)}
-            aria-label="Open stats summary"
-            title="Wrapped Stats & Story Card"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:px-3"
-          >
-            <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
-            <span className="hidden md:inline">Stats</span>
-          </button>
-
           {/* Compare Years Button */}
           <button
             type="button"
@@ -606,18 +584,6 @@ export function WrappedDashboard({
               </>
             )}
           </div>
-
-          {/* Share Button */}
-          <button
-            type="button"
-            onClick={() => setShareOpen(true)}
-            aria-label="Share wrapped"
-            title={`Share ${activeYear} Wrapped`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:px-3"
-          >
-            <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
-            <span className="hidden sm:inline">Share</span>
-          </button>
 
           {/* Settings Gear */}
           <button
@@ -875,35 +841,12 @@ export function WrappedDashboard({
         onDataImported={() => refreshCurrentYear(activeYear)}
       />
 
-      {/* Share Modal */}
-      <ShareModal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        displayName={user.displayName}
-        handle={user.handle}
-        isPublic={user.isPublic}
-        year={activeYear}
-        onTogglePublic={async (next) => {
-          await handleUpdateUser({ isPublic: next });
-        }}
-      />
-
       {/* Surprise Me Random Pick Modal */}
       <SurpriseMeModal
         open={surpriseOpen}
         onClose={() => setSurpriseOpen(false)}
         activeYear={activeYear}
         currentYearItems={items}
-      />
-
-      {/* Stats & Story Card Modal */}
-      <StatsModal
-        open={statsOpen}
-        onClose={() => setStatsOpen(false)}
-        displayName={user.displayName}
-        year={activeYear}
-        palette={user.preferences.palette}
-        items={items}
       />
 
       {/* Multi-Year Comparison Modal */}
