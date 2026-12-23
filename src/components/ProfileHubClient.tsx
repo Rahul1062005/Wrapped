@@ -35,6 +35,7 @@ import type {
   SafeUser,
   WrappedItem,
 } from "@/lib/types";
+import { PushNotificationsCard } from "./PushNotificationsCard";
 import { ShareModal } from "./ShareModal";
 import { StatsModal } from "./StatsModal";
 
@@ -44,6 +45,8 @@ interface ProfileHubClientProps {
   initialAwards: PersonalAward[];
   initialFollowing: PublicProfileSummary[];
   initialFollowers: PublicProfileSummary[];
+  initialIncomingRequests: PublicProfileSummary[];
+  initialOutgoingRequests: PublicProfileSummary[];
   initialActivity: FriendActivityItem[];
   initialConversations: ConversationSummary[];
   initialUnreadCount: number;
@@ -73,6 +76,8 @@ export function ProfileHubClient({
   initialAwards,
   initialFollowing,
   initialFollowers,
+  initialIncomingRequests,
+  initialOutgoingRequests,
   initialActivity,
   initialConversations,
   initialUnreadCount,
@@ -96,6 +101,12 @@ export function ProfileHubClient({
     useState<PublicProfileSummary[]>(initialFollowing);
   const [followers, setFollowers] =
     useState<PublicProfileSummary[]>(initialFollowers);
+  const [incomingRequests, setIncomingRequests] = useState<PublicProfileSummary[]>(
+    initialIncomingRequests
+  );
+  const [outgoingRequests, setOutgoingRequests] = useState<PublicProfileSummary[]>(
+    initialOutgoingRequests
+  );
   const [activity, setActivity] =
     useState<FriendActivityItem[]>(initialActivity);
   const [conversations, setConversations] =
@@ -221,11 +232,15 @@ export function ProfileHubClient({
       const f = (await fRes.json()) as {
         following?: PublicProfileSummary[];
         followers?: PublicProfileSummary[];
+        incomingRequests?: PublicProfileSummary[];
+        outgoingRequests?: PublicProfileSummary[];
         activity?: FriendActivityItem[];
         unreadCount?: number;
       };
       setFollowing(f.following ?? []);
       setFollowers(f.followers ?? []);
+      setIncomingRequests(f.incomingRequests ?? []);
+      setOutgoingRequests(f.outgoingRequests ?? []);
       setActivity(f.activity ?? []);
       if (typeof f.unreadCount === "number") setUnreadCount(f.unreadCount);
     }
@@ -328,15 +343,51 @@ export function ProfileHubClient({
       body: JSON.stringify({ handle }),
     });
     if (!res.ok) return;
-    const data = (await res.json()) as { following: boolean };
+    const data = (await res.json()) as {
+      following: boolean;
+      friendStatus?: PublicProfileSummary["friendStatus"];
+    };
+    const nextStatus =
+      data.friendStatus ?? (data.following ? "friends" : "none");
     setSearchResults((prev) =>
       prev.map((u) =>
-        u.handle === handle ? { ...u, isFollowing: data.following } : u
+        u.handle === handle
+          ? { ...u, isFollowing: data.following, friendStatus: nextStatus }
+          : u
       )
     );
     setFollowers((prev) =>
       prev.map((u) =>
-        u.handle === handle ? { ...u, isFollowing: data.following } : u
+        u.handle === handle
+          ? { ...u, isFollowing: data.following, friendStatus: nextStatus }
+          : u
+      )
+    );
+    await refreshSocial();
+  }
+
+  async function handleRespondRequest(
+    handle: string,
+    action: "accept" | "decline"
+  ) {
+    const res = await fetch("/api/friends/respond", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ handle, action }),
+    });
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      friendStatus: PublicProfileSummary["friendStatus"];
+    };
+    setSearchResults((prev) =>
+      prev.map((u) =>
+        u.handle === handle
+          ? {
+              ...u,
+              isFollowing: data.friendStatus === "friends",
+              friendStatus: data.friendStatus,
+            }
+          : u
       )
     );
     await refreshSocial();
@@ -695,7 +746,10 @@ export function ProfileHubClient({
               },
               {
                 id: "friends",
-                label: `Friends (${following.length})`,
+                label:
+                  incomingRequests.length > 0
+                    ? `Friends (${following.length}) · ${incomingRequests.length} new`
+                    : `Friends (${following.length})`,
               },
               {
                 id: "messages",
@@ -1076,9 +1130,58 @@ export function ProfileHubClient({
 
           {/* FRIENDS TAB */}
           {tab === "friends" && (
-            <div className="grid gap-8 lg:grid-cols-12">
-              {/* Left: Search, Following, Followers */}
+            <div className="space-y-6">
+              <PushNotificationsCard compact />
+
+              <div className="grid gap-8 lg:grid-cols-12">
+              {/* Left: Requests, Search, Following, Followers */}
               <div className="space-y-6 lg:col-span-5">
+                {incomingRequests.length > 0 && (
+                  <div className="rounded-2xl border border-[var(--accent)]/45 bg-[var(--accent-soft)]/30 p-5">
+                    <p className="font-mono-label mb-3 text-[10px] tracking-[0.2em] text-[var(--accent)] uppercase">
+                      FRIEND REQUESTS ({incomingRequests.length})
+                    </p>
+                    <div className="space-y-2.5">
+                      {incomingRequests.map((u) => (
+                        <div
+                          key={u.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/80 px-3.5 py-2.5"
+                        >
+                          <Link href={`/u/${u.handle}`} className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]">
+                              {u.displayName}
+                            </p>
+                            <p className="truncate text-[11px] text-[var(--text-muted)]">
+                              @{u.handle}
+                            </p>
+                          </Link>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleRespondRequest(u.handle, "accept")}
+                              className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
+                              style={{
+                                backgroundColor: "var(--accent)",
+                                color: "var(--accent-contrast)",
+                              }}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              Accept
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleRespondRequest(u.handle, "decline")}
+                              className="inline-flex h-8 items-center rounded-lg border border-[var(--border-subtle)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-rose-500/50 hover:text-rose-400"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="relative">
                   <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                   <input
@@ -1121,35 +1224,67 @@ export function ProfileHubClient({
                             >
                               <MessageCircle className="h-3.5 w-3.5" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleFollow(u.handle)}
-                              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold ${
-                                u.isFollowing
-                                  ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-                                  : "border-transparent"
-                              }`}
-                              style={
-                                !u.isFollowing
-                                  ? {
-                                      backgroundColor: "var(--accent)",
-                                      color: "var(--accent-contrast)",
-                                    }
-                                  : undefined
-                              }
-                            >
-                              {u.isFollowing ? (
-                                <>
-                                  <UserCheck className="h-3.5 w-3.5" />
-                                  Following
-                                </>
-                              ) : (
-                                <>
-                                  <UserPlus className="h-3.5 w-3.5" />
-                                  Follow
-                                </>
-                              )}
-                            </button>
+                            {u.friendStatus === "pending_incoming" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRespondRequest(u.handle, "accept")}
+                                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
+                                  style={{
+                                    backgroundColor: "var(--accent)",
+                                    color: "var(--accent-contrast)",
+                                  }}
+                                >
+                                  Accept
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRespondRequest(u.handle, "decline")}
+                                  className="inline-flex h-8 items-center rounded-lg border border-[var(--border-subtle)] px-2 text-[11px] text-[var(--text-muted)] hover:border-rose-500/50 hover:text-rose-400"
+                                >
+                                  Decline
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleFollow(u.handle)}
+                                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold ${
+                                  u.friendStatus === "friends" ||
+                                  u.friendStatus === "pending_outgoing" ||
+                                  u.isFollowing
+                                    ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                                    : "border-transparent"
+                                }`}
+                                style={
+                                  u.friendStatus !== "friends" &&
+                                  u.friendStatus !== "pending_outgoing" &&
+                                  !u.isFollowing
+                                    ? {
+                                        backgroundColor: "var(--accent)",
+                                        color: "var(--accent-contrast)",
+                                      }
+                                    : undefined
+                                }
+                              >
+                                {u.friendStatus === "friends" || u.isFollowing ? (
+                                  <>
+                                    <UserCheck className="h-3.5 w-3.5 text-emerald-400" />
+                                    Friends
+                                  </>
+                                ) : u.friendStatus === "pending_outgoing" ? (
+                                  <>
+                                    <UserCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
+                                    Requested
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserPlus className="h-3.5 w-3.5" />
+                                    Add Friend
+                                  </>
+                                )}
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1162,6 +1297,39 @@ export function ProfileHubClient({
                     </p>
                   )}
                 </div>
+
+                {outgoingRequests.length > 0 && (
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 p-5">
+                    <p className="font-mono-label mb-3 text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
+                      SENT REQUESTS ({outgoingRequests.length})
+                    </p>
+                    <div className="space-y-2">
+                      {outgoingRequests.map((u) => (
+                        <div
+                          key={u.id}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <Link
+                            href={`/u/${u.handle}`}
+                            className="truncate text-[var(--text-primary)] hover:text-[var(--accent)]"
+                          >
+                            {u.displayName}{" "}
+                            <span className="text-[var(--text-muted)]">
+                              @{u.handle}
+                            </span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleFollow(u.handle)}
+                            className="rounded-md border border-[var(--border-subtle)] px-2 py-1 text-[10px] font-medium text-[var(--text-muted)] hover:border-rose-500/50 hover:text-rose-400"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Followers */}
                 <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 p-5">
@@ -1317,10 +1485,11 @@ export function ProfileHubClient({
                       No friend activity yet
                     </p>
                     <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      Follow friends on the left to see their latest movies, anime, games &amp; ratings right here.
+                      Add friends on the left to see their latest movies, anime, games &amp; ratings right here.
                     </p>
                   </div>
                 )}
+              </div>
               </div>
             </div>
           )}
@@ -1492,10 +1661,13 @@ export function ProfileHubClient({
 
           {/* EDIT PROFILE TAB */}
           {tab === "edit" && (
-            <form
-              onSubmit={handleSaveProfile}
-              className="mx-auto max-w-xl space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75 p-6 sm:p-8"
-            >
+            <div className="mx-auto max-w-xl space-y-6">
+              <PushNotificationsCard />
+
+              <form
+                onSubmit={handleSaveProfile}
+                className="space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75 p-6 sm:p-8"
+              >
               <div>
                 <h2 className="font-display-wide text-lg font-bold text-[var(--text-primary)]">
                   Edit Your Profile
@@ -1601,7 +1773,8 @@ export function ProfileHubClient({
                   {savingProfile ? "Saving..." : "Save Profile"}
                 </button>
               </div>
-            </form>
+              </form>
+            </div>
           )}
         </div>
       </main>

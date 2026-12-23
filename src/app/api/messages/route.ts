@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
+import { sendPushToUser } from "@/lib/push";
 import {
   deleteOwnMessage,
+  getBasicUserProfile,
   getConversationMessages,
   getConversations,
   getUnreadMessageCount,
@@ -55,6 +57,23 @@ export async function POST(request: Request) {
     }
 
     const message = await sendMessageToHandle(userId, body.to, body.body);
+
+    // Best-effort native Web Push alert to recipient
+    const sender = await getBasicUserProfile(userId);
+    if (sender) {
+      const preview =
+        message.body.length > 100
+          ? `${message.body.slice(0, 97)}...`
+          : message.body;
+      await sendPushToUser(message.recipientId, {
+        title: `${sender.displayName} sent you a message`,
+        body: preview,
+        url: `/profile?dm=${encodeURIComponent(sender.handle)}`,
+        tag: `dm-${sender.id}`,
+        type: "message",
+      }).catch(() => {});
+    }
+
     return NextResponse.json({ message }, { status: 201 });
   } catch (err) {
     const code = (err as Error).message;

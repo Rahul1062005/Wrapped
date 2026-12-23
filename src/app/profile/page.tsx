@@ -52,6 +52,8 @@ export default async function ProfilePage({
       initialAwards={awards}
       initialFollowing={connections.following}
       initialFollowers={connections.followers}
+      initialIncomingRequests={connections.incomingRequests}
+      initialOutgoingRequests={connections.outgoingRequests}
       initialActivity={activity}
       initialConversations={conversations}
       initialUnreadCount={unreadCount}

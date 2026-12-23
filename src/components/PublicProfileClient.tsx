@@ -137,10 +137,38 @@ export function PublicProfileClient({
         const data = (await res.json()) as {
           following: boolean;
           followersCount: number;
+          friendStatus?: PublicProfileSummary["friendStatus"];
         };
         setProfile((prev) => ({
           ...prev,
           isFollowing: data.following,
+          friendStatus: data.friendStatus ?? (data.following ? "friends" : "none"),
+          followersCount: data.followersCount,
+        }));
+      }
+    } finally {
+      setFollowBusy(false);
+    }
+  }
+
+  async function handleRespondRequest(action: "accept" | "decline") {
+    if (!viewerUserId) return;
+    setFollowBusy(true);
+    try {
+      const res = await fetch("/api/friends/respond", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ handle: profile.handle, action }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          friendStatus: PublicProfileSummary["friendStatus"];
+          followersCount: number;
+        };
+        setProfile((prev) => ({
+          ...prev,
+          isFollowing: data.friendStatus === "friends",
+          friendStatus: data.friendStatus,
           followersCount: data.followersCount,
         }));
       }
@@ -270,37 +298,72 @@ export function PublicProfileClient({
               Manage Profile
             </Link>
           ) : viewerUserId ? (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={followBusy}
-                onClick={() => void handleFollowToggle()}
-                className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition disabled:opacity-50 ${
-                  profile.isFollowing
-                    ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
-                    : "border-transparent"
-                }`}
-                style={
-                  !profile.isFollowing
-                    ? {
-                        backgroundColor: "var(--accent)",
-                        color: "var(--accent-contrast)",
-                      }
-                    : undefined
-                }
-              >
-                {profile.isFollowing ? (
-                  <>
+            <div className="flex flex-wrap items-center gap-2">
+              {profile.friendStatus === "pending_incoming" ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={followBusy}
+                    onClick={() => void handleRespondRequest("accept")}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition disabled:opacity-50"
+                    style={{
+                      backgroundColor: "var(--accent)",
+                      color: "var(--accent-contrast)",
+                    }}
+                  >
                     <UserCheck className="h-4 w-4" />
-                    Following
-                  </>
-                ) : (
-                  <>
-                    <UserPlus className="h-4 w-4" />
-                    Follow
-                  </>
-                )}
-              </button>
+                    Accept Request
+                  </button>
+                  <button
+                    type="button"
+                    disabled={followBusy}
+                    onClick={() => void handleRespondRequest("decline")}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-rose-500/50 hover:text-rose-400 disabled:opacity-50"
+                  >
+                    Decline
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={followBusy}
+                  onClick={() => void handleFollowToggle()}
+                  className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition disabled:opacity-50 ${
+                    profile.friendStatus === "friends" ||
+                    profile.friendStatus === "pending_outgoing" ||
+                    profile.isFollowing
+                      ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      : "border-transparent"
+                  }`}
+                  style={
+                    profile.friendStatus !== "friends" &&
+                    profile.friendStatus !== "pending_outgoing" &&
+                    !profile.isFollowing
+                      ? {
+                          backgroundColor: "var(--accent)",
+                          color: "var(--accent-contrast)",
+                        }
+                      : undefined
+                  }
+                >
+                  {profile.friendStatus === "friends" || profile.isFollowing ? (
+                    <>
+                      <UserCheck className="h-4 w-4 text-emerald-400" />
+                      Friends
+                    </>
+                  ) : profile.friendStatus === "pending_outgoing" ? (
+                    <>
+                      <UserCheck className="h-4 w-4 text-[var(--accent)]" />
+                      Request Sent
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="h-4 w-4" />
+                      Add Friend
+                    </>
+                  )}
+                </button>
+              )}
               <Link
                 href={`/profile?dm=${encodeURIComponent(profile.handle)}`}
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"

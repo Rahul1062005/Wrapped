@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
+import { sendPushToUser } from "@/lib/push";
 import {
+  getBasicUserProfile,
   getConnectionsForUser,
   getFriendActivity,
+  getPendingRequestCount,
   getUnreadMessageCount,
   searchProfiles,
   toggleFollowByHandle,
@@ -20,8 +23,15 @@ export async function GET(request: Request) {
 
   try {
     if (mode === "unread") {
-      const unreadCount = await getUnreadMessageCount(userId);
-      return NextResponse.json({ unreadCount });
+      const [unreadCount, pendingRequestsCount] = await Promise.all([
+        getUnreadMessageCount(userId),
+        getPendingRequestCount(userId),
+      ]);
+      return NextResponse.json({
+        unreadCount,
+        pendingRequestsCount,
+        badgeCount: unreadCount + pendingRequestsCount,
+      });
     }
 
     if (q !== null) {
@@ -38,8 +48,11 @@ export async function GET(request: Request) {
     return NextResponse.json({
       following: connections.following,
       followers: connections.followers,
+      incomingRequests: connections.incomingRequests,
+      outgoingRequests: connections.outgoingRequests,
       activity,
       unreadCount,
+      pendingRequestsCount: connections.incomingRequests.length,
     });
   } catch {
     return NextResponse.json(
@@ -67,14 +80,48 @@ export async function POST(request: Request) {
     const result = await toggleFollowByHandle(userId, body.handle);
     if (!result) {
       return NextResponse.json(
-        { error: "User not found or cannot follow yourself." },
+        { error: "User not found or cannot add yourself." },
         { status: 404 }
       );
     }
-    return NextResponse.json(result);
+
+    // Fire Web Push notification (non-blocking best-effort)
+    if (result.didSendRequest || result.didAcceptRequest) {
+      const actor = await getBasicUserProfile(userId);
+      if (actor) {
+        if (result.didSendRequest) {
+          await sendPushToUser(result.targetId, {
+            title: `${actor.displayName} sent you a friend request`,
+            body: `Tap Accept or Decline, or open Wrapped to view @${actor.handle}.`,
+            url: "/profile?tab=friends",
+            tag: `freq-${actor.id}`,
+            type: "friend_request",
+            requestFromHandle: actor.handle,
+            actions: [
+              { action: "accept", title: "Accept" },
+              { action: "decline", title: "Decline" },
+            ],
+          }).catch(() => {});
+        } else if (result.didAcceptRequest) {
+          await sendPushToUser(result.targetId, {
+            title: `${actor.displayName} accepted your friend request`,
+            body: `You and @${actor.handle} are now friends on Wrapped!`,
+            url: `/u/${actor.handle}`,
+            tag: `facc-${actor.id}`,
+            type: "friend_accepted",
+          }).catch(() => {});
+        }
+      }
+    }
+
+    return NextResponse.json({
+      following: result.following,
+      followersCount: result.followersCount,
+      friendStatus: result.friendStatus,
+    });
   } catch {
     return NextResponse.json(
-      { error: "Could not update follow status." },
+      { error: "Could not update friend status." },
       { status: 500 }
     );
   }

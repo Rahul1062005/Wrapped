@@ -5,6 +5,7 @@ import type {
   ConversationSummary,
   DirectMessage,
   FriendActivityItem,
+  FriendRelationStatus,
   PersonalAward,
   PublicProfileSummary,
   PublicWrappedItem,
@@ -90,7 +91,22 @@ interface SbItemRow {
 interface SbFollowRow {
   follower_id: string;
   following_id: string;
-  created_at: string;
+  status?: "pending" | "accepted" | null;
+  created_at?: string;
+}
+
+export async function getBasicUserProfile(
+  userId: string
+): Promise<{ id: string; displayName: string; handle: string } | null> {
+  const sb = getSupabaseConfig();
+  if (!sb) return null;
+  const rows = await sbFetch<Array<{ id: string; display_name: string; handle: string }>>(
+    sb,
+    `wrapped_users?id=eq.${encodeURIComponent(userId)}&select=id,display_name,handle&limit=1`
+  );
+  const u = rows?.[0];
+  if (!u) return null;
+  return { id: u.id, displayName: u.display_name, handle: u.handle };
 }
 
 interface SbMessageRow {
@@ -119,7 +135,8 @@ function toSummary(
   followingCount: number,
   isFollowing: boolean,
   isSelf: boolean,
-  totalItems?: number
+  totalItems?: number,
+  friendStatus?: FriendRelationStatus
 ): PublicProfileSummary {
   const palette: ThemePalette = u.preferences?.palette ?? "warm-umber";
   const appearance: AppearanceMode = u.preferences?.appearance ?? "dark";
@@ -135,6 +152,7 @@ function toSummary(
     followersCount,
     followingCount,
     isFollowing,
+    friendStatus: friendStatus ?? (isFollowing ? "friends" : "none"),
     isSelf,
     totalItems,
   };
@@ -166,23 +184,50 @@ export async function getPublicProfilePageData(
   const [followers, following] = await Promise.all([
     sbFetch<SbFollowRow[]>(
       sb,
-      `wrapped_follows?following_id=eq.${encodeURIComponent(owner.id)}&select=follower_id`
+      `wrapped_follows?following_id=eq.${encodeURIComponent(owner.id)}&select=follower_id,status`
     ),
     sbFetch<SbFollowRow[]>(
       sb,
-      `wrapped_follows?follower_id=eq.${encodeURIComponent(owner.id)}&select=following_id`
+      `wrapped_follows?follower_id=eq.${encodeURIComponent(owner.id)}&select=following_id,status`
     ),
   ]);
 
-  const isSelf = viewerUserId === owner.id;
-  const isFollowing = Boolean(
-    viewerUserId && followers.some((f) => f.follower_id === viewerUserId)
+  const acceptedFollowers = (followers ?? []).filter(
+    (f) => f.status !== "pending"
   );
+  const acceptedFollowing = (following ?? []).filter(
+    (f) => f.status !== "pending"
+  );
+
+  const isSelf = viewerUserId === owner.id;
+  let friendStatus: FriendRelationStatus = "none";
+  if (viewerUserId && !isSelf) {
+    const outRow = (followers ?? []).find((f) => f.follower_id === viewerUserId);
+    const inRow = (following ?? []).find((f) => f.following_id === viewerUserId);
+    if (outRow?.status !== "pending" && outRow) {
+      friendStatus = "friends";
+    } else if (inRow?.status !== "pending" && inRow) {
+      friendStatus = "friends";
+    } else if (outRow?.status === "pending") {
+      friendStatus = "pending_outgoing";
+    } else if (inRow?.status === "pending") {
+      friendStatus = "pending_incoming";
+    }
+  }
+  const isFollowing = friendStatus === "friends";
   const isPublic = owner.is_public !== false;
 
   if (!isPublic && !isSelf) {
     return {
-      profile: toSummary(owner, followers.length, following.length, isFollowing, false, 0),
+      profile: toSummary(
+        owner,
+        acceptedFollowers.length,
+        acceptedFollowing.length,
+        isFollowing,
+        false,
+        0,
+        friendStatus
+      ),
       years: [],
       preferences: owner.preferences,
       items: [],
@@ -230,11 +275,12 @@ export async function getPublicProfilePageData(
   return {
     profile: toSummary(
       owner,
-      followers.length,
-      following.length,
+      acceptedFollowers.length,
+      acceptedFollowing.length,
       isFollowing,
       isSelf,
-      items.length
+      items.length,
+      friendStatus
     ),
     years,
     preferences: owner.preferences,
@@ -253,9 +299,19 @@ export async function searchProfiles(
   const q = query.trim().toLowerCase().replace(/^@+/, "");
   const allFollows = await sbFetch<SbFollowRow[]>(
     sb,
-    `wrapped_follows?follower_id=eq.${encodeURIComponent(viewerUserId)}&select=following_id`
+    `wrapped_follows?or=(follower_id.eq.${encodeURIComponent(viewerUserId)},following_id.eq.${encodeURIComponent(viewerUserId)})&select=follower_id,following_id,status`
   );
-  const followingIds = new Set(allFollows.map((f) => f.following_id));
+  const statusByPeer = new Map<string, FriendRelationStatus>();
+  for (const f of allFollows ?? []) {
+    const isOut = f.follower_id === viewerUserId;
+    const peerId = isOut ? f.following_id : f.follower_id;
+    const status = f.status === "pending" ? "pending" : "accepted";
+    if (status === "accepted") {
+      statusByPeer.set(peerId, "friends");
+    } else if (!statusByPeer.has(peerId)) {
+      statusByPeer.set(peerId, isOut ? "pending_outgoing" : "pending_incoming");
+    }
+  }
 
   let users: SbUserRow[] = [];
   if (q) {
@@ -271,16 +327,28 @@ export async function searchProfiles(
   }
 
   return (users ?? [])
-    .filter((u) => u.id !== viewerUserId && (u.is_public !== false || followingIds.has(u.id)))
-    .map((u) =>
-      toSummary(u, 0, 0, followingIds.has(u.id), false)
-    );
+    .filter((u) => {
+      if (u.id === viewerUserId) return false;
+      const st = statusByPeer.get(u.id) ?? "none";
+      return u.is_public !== false || st !== "none";
+    })
+    .map((u) => {
+      const st = statusByPeer.get(u.id) ?? "none";
+      return toSummary(u, 0, 0, st === "friends", false, undefined, st);
+    });
 }
 
 export async function toggleFollowByHandle(
-  followerId: string,
+  actorId: string,
   rawHandle: string
-): Promise<{ following: boolean; followersCount: number } | null> {
+): Promise<{
+  following: boolean;
+  followersCount: number;
+  friendStatus: FriendRelationStatus;
+  targetId: string;
+  didSendRequest: boolean;
+  didAcceptRequest: boolean;
+} | null> {
   const sb = getSupabaseConfig();
   if (!sb) return null;
 
@@ -290,37 +358,190 @@ export async function toggleFollowByHandle(
     `wrapped_users?handle=eq.${encodeURIComponent(handle)}&select=id&limit=1`
   );
   const targetId = targets?.[0]?.id;
-  if (!targetId || targetId === followerId) return null;
+  if (!targetId || targetId === actorId) return null;
+
+  const pair = await sbFetch<SbFollowRow[]>(
+    sb,
+    `wrapped_follows?or=(and(follower_id.eq.${encodeURIComponent(actorId)},following_id.eq.${encodeURIComponent(targetId)}),and(follower_id.eq.${encodeURIComponent(targetId)},following_id.eq.${encodeURIComponent(actorId)}))&select=follower_id,following_id,status`
+  );
+
+  const outRow = (pair ?? []).find((r) => r.follower_id === actorId);
+  const inRow = (pair ?? []).find((r) => r.follower_id === targetId);
+
+  let friendStatus: FriendRelationStatus = "none";
+  let didSendRequest = false;
+  let didAcceptRequest = false;
+
+  if (outRow && outRow.status !== "pending") {
+    // Already friends -> unfriend both directions
+    await sbFetch(
+      sb,
+      `wrapped_follows?or=(and(follower_id.eq.${encodeURIComponent(actorId)},following_id.eq.${encodeURIComponent(targetId)}),and(follower_id.eq.${encodeURIComponent(targetId)},following_id.eq.${encodeURIComponent(actorId)}))`,
+      { method: "DELETE" }
+    );
+    friendStatus = "none";
+  } else if (outRow && outRow.status === "pending") {
+    // Cancel pending outgoing request
+    await sbFetch(
+      sb,
+      `wrapped_follows?follower_id=eq.${encodeURIComponent(actorId)}&following_id=eq.${encodeURIComponent(targetId)}`,
+      { method: "DELETE" }
+    );
+    friendStatus = "none";
+  } else if (inRow && inRow.status === "pending") {
+    // They already sent us a request -> accept it and make mutual friends
+    await sbFetch(
+      sb,
+      `wrapped_follows?follower_id=eq.${encodeURIComponent(targetId)}&following_id=eq.${encodeURIComponent(actorId)}`,
+      { method: "PATCH", body: JSON.stringify({ status: "accepted" }) }
+    );
+    await sbFetch(sb, "wrapped_follows", {
+      method: "POST",
+      body: JSON.stringify({
+        follower_id: actorId,
+        following_id: targetId,
+        status: "accepted",
+      }),
+    }).catch(() => {});
+    friendStatus = "friends";
+    didAcceptRequest = true;
+  } else if (inRow && inRow.status !== "pending") {
+    // Already friends via reverse row -> remove
+    await sbFetch(
+      sb,
+      `wrapped_follows?follower_id=eq.${encodeURIComponent(targetId)}&following_id=eq.${encodeURIComponent(actorId)}`,
+      { method: "DELETE" }
+    );
+    friendStatus = "none";
+  } else {
+    // Send a fresh pending friend request
+    await sbFetch(sb, "wrapped_follows", {
+      method: "POST",
+      body: JSON.stringify({
+        follower_id: actorId,
+        following_id: targetId,
+        status: "pending",
+      }),
+    });
+    friendStatus = "pending_outgoing";
+    didSendRequest = true;
+  }
+
+  const allFollowers = await sbFetch<SbFollowRow[]>(
+    sb,
+    `wrapped_follows?following_id=eq.${encodeURIComponent(targetId)}&status=eq.accepted&select=follower_id`
+  );
+  return {
+    following: friendStatus === "friends",
+    followersCount: allFollowers?.length ?? 0,
+    friendStatus,
+    targetId,
+    didSendRequest,
+    didAcceptRequest,
+  };
+}
+
+export async function respondToFriendRequest(
+  recipientId: string,
+  senderRawHandle: string,
+  action: "accept" | "decline"
+): Promise<{
+  ok: boolean;
+  friendStatus: FriendRelationStatus;
+  senderId: string;
+  senderHandle: string;
+  followersCount: number;
+} | null> {
+  const sb = getSupabaseConfig();
+  if (!sb) return null;
+
+  const handle = senderRawHandle.trim().toLowerCase().replace(/^@+/, "");
+  const senders = await sbFetch<Array<{ id: string; handle: string }>>(
+    sb,
+    `wrapped_users?handle=eq.${encodeURIComponent(handle)}&select=id,handle&limit=1`
+  );
+  const sender = senders?.[0];
+  if (!sender || sender.id === recipientId) return null;
 
   const existing = await sbFetch<SbFollowRow[]>(
     sb,
-    `wrapped_follows?follower_id=eq.${encodeURIComponent(followerId)}&following_id=eq.${encodeURIComponent(targetId)}&select=follower_id&limit=1`
+    `wrapped_follows?follower_id=eq.${encodeURIComponent(sender.id)}&following_id=eq.${encodeURIComponent(recipientId)}&select=follower_id,following_id,status&limit=1`
   );
+  if (!existing?.length || existing[0].status !== "pending") {
+    return null;
+  }
 
-  let following = false;
-  if (existing?.length) {
+  if (action === "decline") {
     await sbFetch(
       sb,
-      `wrapped_follows?follower_id=eq.${encodeURIComponent(followerId)}&following_id=eq.${encodeURIComponent(targetId)}`,
+      `wrapped_follows?follower_id=eq.${encodeURIComponent(sender.id)}&following_id=eq.${encodeURIComponent(recipientId)}`,
       { method: "DELETE" }
     );
-    following = false;
+    const allFollowers = await sbFetch<SbFollowRow[]>(
+      sb,
+      `wrapped_follows?following_id=eq.${encodeURIComponent(sender.id)}&status=eq.accepted&select=follower_id`
+    );
+    return {
+      ok: true,
+      friendStatus: "none",
+      senderId: sender.id,
+      senderHandle: sender.handle,
+      followersCount: allFollowers?.length ?? 0,
+    };
+  }
+
+  // Accept -> mark incoming row accepted and create reverse accepted row for mutual friendship
+  await sbFetch(
+    sb,
+    `wrapped_follows?follower_id=eq.${encodeURIComponent(sender.id)}&following_id=eq.${encodeURIComponent(recipientId)}`,
+    { method: "PATCH", body: JSON.stringify({ status: "accepted" }) }
+  );
+
+  const reverse = await sbFetch<SbFollowRow[]>(
+    sb,
+    `wrapped_follows?follower_id=eq.${encodeURIComponent(recipientId)}&following_id=eq.${encodeURIComponent(sender.id)}&select=status&limit=1`
+  );
+  if (reverse?.length) {
+    if (reverse[0].status === "pending") {
+      await sbFetch(
+        sb,
+        `wrapped_follows?follower_id=eq.${encodeURIComponent(recipientId)}&following_id=eq.${encodeURIComponent(sender.id)}`,
+        { method: "PATCH", body: JSON.stringify({ status: "accepted" }) }
+      );
+    }
   } else {
     await sbFetch(sb, "wrapped_follows", {
       method: "POST",
       body: JSON.stringify({
-        follower_id: followerId,
-        following_id: targetId,
+        follower_id: recipientId,
+        following_id: sender.id,
+        status: "accepted",
       }),
     });
-    following = true;
   }
 
-  const allFollowers = await sbFetch<Array<{ follower_id: string }>>(
+  const allFollowers = await sbFetch<SbFollowRow[]>(
     sb,
-    `wrapped_follows?following_id=eq.${encodeURIComponent(targetId)}&select=follower_id`
+    `wrapped_follows?following_id=eq.${encodeURIComponent(sender.id)}&status=eq.accepted&select=follower_id`
   );
-  return { following, followersCount: allFollowers.length };
+  return {
+    ok: true,
+    friendStatus: "friends",
+    senderId: sender.id,
+    senderHandle: sender.handle,
+    followersCount: allFollowers?.length ?? 0,
+  };
+}
+
+export async function getPendingRequestCount(userId: string): Promise<number> {
+  const sb = getSupabaseConfig();
+  if (!sb) return 0;
+
+  const rows = await sbFetch<Array<{ follower_id: string }>>(
+    sb,
+    `wrapped_follows?following_id=eq.${encodeURIComponent(userId)}&status=eq.pending&select=follower_id`
+  );
+  return rows?.length ?? 0;
 }
 
 export async function getConnectionsForUser(
@@ -328,25 +549,54 @@ export async function getConnectionsForUser(
 ): Promise<{
   following: PublicProfileSummary[];
   followers: PublicProfileSummary[];
+  incomingRequests: PublicProfileSummary[];
+  outgoingRequests: PublicProfileSummary[];
 }> {
   const sb = getSupabaseConfig();
-  if (!sb) return { following: [], followers: [] };
+  if (!sb) {
+    return {
+      following: [],
+      followers: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+    };
+  }
 
-  const [followingRows, followerRows] = await Promise.all([
+  const [outRows, inRows] = await Promise.all([
     sbFetch<SbFollowRow[]>(
       sb,
-      `wrapped_follows?follower_id=eq.${encodeURIComponent(userId)}&select=following_id`
+      `wrapped_follows?follower_id=eq.${encodeURIComponent(userId)}&select=following_id,status`
     ),
     sbFetch<SbFollowRow[]>(
       sb,
-      `wrapped_follows?following_id=eq.${encodeURIComponent(userId)}&select=follower_id`
+      `wrapped_follows?following_id=eq.${encodeURIComponent(userId)}&select=follower_id,status`
     ),
   ]);
 
-  const followingIds = new Set(followingRows.map((r) => r.following_id));
-  const followerIds = new Set(followerRows.map((r) => r.follower_id));
-  const allIds = Array.from(new Set([...followingIds, ...followerIds]));
-  if (allIds.length === 0) return { following: [], followers: [] };
+  const followingIds = new Set(
+    (outRows ?? []).filter((r) => r.status !== "pending").map((r) => r.following_id)
+  );
+  const followerIds = new Set(
+    (inRows ?? []).filter((r) => r.status !== "pending").map((r) => r.follower_id)
+  );
+  const incomingIds = new Set(
+    (inRows ?? []).filter((r) => r.status === "pending").map((r) => r.follower_id)
+  );
+  const outgoingIds = new Set(
+    (outRows ?? []).filter((r) => r.status === "pending").map((r) => r.following_id)
+  );
+
+  const allIds = Array.from(
+    new Set([...followingIds, ...followerIds, ...incomingIds, ...outgoingIds])
+  );
+  if (allIds.length === 0) {
+    return {
+      following: [],
+      followers: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+    };
+  }
 
   const inClause = allIds.map((id) => `"${id}"`).join(",");
   const users = await sbFetch<SbUserRow[]>(
@@ -359,11 +609,29 @@ export async function getConnectionsForUser(
     following: Array.from(followingIds)
       .map((id) => byId.get(id))
       .filter((u): u is SbUserRow => Boolean(u))
-      .map((u) => toSummary(u, 0, 0, true, false)),
+      .map((u) => toSummary(u, 0, 0, true, false, undefined, "friends")),
     followers: Array.from(followerIds)
       .map((id) => byId.get(id))
       .filter((u): u is SbUserRow => Boolean(u))
-      .map((u) => toSummary(u, 0, 0, followingIds.has(u.id), false)),
+      .map((u) =>
+        toSummary(
+          u,
+          0,
+          0,
+          followingIds.has(u.id),
+          false,
+          undefined,
+          followingIds.has(u.id) ? "friends" : "none"
+        )
+      ),
+    incomingRequests: Array.from(incomingIds)
+      .map((id) => byId.get(id))
+      .filter((u): u is SbUserRow => Boolean(u))
+      .map((u) => toSummary(u, 0, 0, false, false, undefined, "pending_incoming")),
+    outgoingRequests: Array.from(outgoingIds)
+      .map((id) => byId.get(id))
+      .filter((u): u is SbUserRow => Boolean(u))
+      .map((u) => toSummary(u, 0, 0, false, false, undefined, "pending_outgoing")),
   };
 }
 
@@ -375,7 +643,7 @@ export async function getFriendActivity(
 
   const followingRows = await sbFetch<SbFollowRow[]>(
     sb,
-    `wrapped_follows?follower_id=eq.${encodeURIComponent(userId)}&select=following_id`
+    `wrapped_follows?follower_id=eq.${encodeURIComponent(userId)}&status=eq.accepted&select=following_id`
   );
   const ids = followingRows.map((r) => r.following_id);
   if (ids.length === 0) return [];

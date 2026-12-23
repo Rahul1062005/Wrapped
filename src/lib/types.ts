@@ -131,6 +131,12 @@ export interface SafeUser {
   createdAt: string;
 }
 
+export type FriendRelationStatus =
+  | "none"
+  | "friends"
+  | "pending_outgoing"
+  | "pending_incoming";
+
 export interface PublicProfileSummary {
   id: string;
   displayName: string;
@@ -143,6 +149,7 @@ export interface PublicProfileSummary {
   followersCount: number;
   followingCount: number;
   isFollowing?: boolean;
+  friendStatus?: FriendRelationStatus;
   isSelf?: boolean;
   totalItems?: number;
 }

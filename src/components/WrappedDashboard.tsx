@@ -218,12 +218,15 @@ export function WrappedDashboard({
     return null;
   }
 
-  // Load unread message count on mount
+  // Load unread message + pending friend request count on mount
   useEffect(() => {
     fetch("/api/friends?mode=unread")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { unreadCount?: number } | null) => {
-        if (d && typeof d.unreadCount === "number") {
+      .then((d: { unreadCount?: number; badgeCount?: number } | null) => {
+        if (!d) return;
+        if (typeof d.badgeCount === "number") {
+          setUnreadCount(d.badgeCount);
+        } else if (typeof d.unreadCount === "number") {
           setUnreadCount(d.unreadCount);
         }
       })
