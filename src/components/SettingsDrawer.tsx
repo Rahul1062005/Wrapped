@@ -4,23 +4,33 @@ import {
   Ban,
   BookOpen,
   Clapperboard,
+  Download,
   LogOut,
   Moon,
+  Pencil,
+  Plus,
   Repeat,
+  RotateCcw,
   Sun,
+  Trash2,
+  Upload,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CATEGORIES,
   SECTIONS,
+  SECTION_COLORS,
   THEME_PALETTES,
+  getSectionColorHex,
   getSectionsForCategory,
 } from "@/lib/catalog";
 import type {
   AppearanceMode,
   CategoryId,
+  CustomSectionDefinition,
   SafeUser,
+  SectionColor,
   SectionKey,
   ThemePalette,
   UserPreferences,
@@ -37,6 +47,7 @@ interface SettingsDrawerProps {
     preferences?: Partial<UserPreferences>;
   }) => Promise<void>;
   onLogout: () => Promise<void>;
+  onDataImported?: () => Promise<void>;
 }
 
 export function SettingsDrawer({
@@ -47,9 +58,28 @@ export function SettingsDrawer({
   activeCategory,
   onUpdateUser,
   onLogout,
+  onDataImported,
 }: SettingsDrawerProps) {
   const [nameInput, setNameInput] = useState(user.displayName);
   const [savingName, setSavingName] = useState(false);
+
+  // Rename default section state
+  const [editingSectionKey, setEditingSectionKey] = useState<string | null>(null);
+  const [renameTitle, setRenameTitle] = useState("");
+  const [renameDesc, setRenameDesc] = useState("");
+
+  // Create custom section state
+  const [newSecOpen, setNewSecOpen] = useState(false);
+  const [newSecTitle, setNewSecTitle] = useState("");
+  const [newSecDesc, setNewSecDesc] = useState("");
+  const [newSecColor, setNewSecColor] = useState<SectionColor>("violet");
+  const [newSecScope, setNewSecScope] = useState<"all" | CategoryId>("all");
+
+  // Import/Export state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importMode, setImportMode] = useState<"json" | "letterboxd">("json");
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setNameInput(user.displayName);
@@ -67,12 +97,12 @@ export function SettingsDrawer({
   if (!open) return null;
 
   const { preferences } = user;
+  const customSections = preferences.customSections ?? [];
+  const sectionOverrides = preferences.sectionOverrides ?? {};
 
   function toggleCategory(catId: CategoryId) {
     const exists = preferences.visibleCategories.includes(catId);
-    if (exists && preferences.visibleCategories.length <= 1) {
-      return; // Always keep at least one category visible
-    }
+    if (exists && preferences.visibleCategories.length <= 1) return;
     const next = exists
       ? preferences.visibleCategories.filter((c) => c !== catId)
       : [...preferences.visibleCategories, catId];
@@ -81,9 +111,7 @@ export function SettingsDrawer({
 
   function toggleSection(sectionKey: SectionKey) {
     const exists = preferences.visibleSections.includes(sectionKey);
-    if (exists && preferences.visibleSections.length <= 1) {
-      return; // Always keep at least one section visible
-    }
+    if (exists && preferences.visibleSections.length <= 1) return;
     const next = exists
       ? preferences.visibleSections.filter((s) => s !== sectionKey)
       : [...preferences.visibleSections, sectionKey];
@@ -99,9 +127,122 @@ export function SettingsDrawer({
     setSavingName(false);
   }
 
+  function startRenameSection(key: string, currentTitle: string, currentDesc: string) {
+    setEditingSectionKey(key);
+    setRenameTitle(currentTitle);
+    setRenameDesc(currentDesc);
+  }
+
+  async function handleSaveRename(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingSectionKey || !renameTitle.trim()) return;
+    const isCustom = customSections.some((cs) => cs.key === editingSectionKey);
+    if (isCustom) {
+      const next = customSections.map((cs) =>
+        cs.key === editingSectionKey
+          ? { ...cs, title: renameTitle.trim(), description: renameDesc.trim() }
+          : cs
+      );
+      await onUpdateUser({ preferences: { customSections: next } });
+    } else {
+      const next = {
+        ...sectionOverrides,
+        [editingSectionKey]: {
+          ...sectionOverrides[editingSectionKey],
+          title: renameTitle.trim(),
+          description: renameDesc.trim() || undefined,
+        },
+      };
+      await onUpdateUser({ preferences: { sectionOverrides: next } });
+    }
+    setEditingSectionKey(null);
+  }
+
+  async function handleResetSection(key: string) {
+    const next = { ...sectionOverrides };
+    delete next[key];
+    await onUpdateUser({ preferences: { sectionOverrides: next } });
+    setEditingSectionKey(null);
+  }
+
+  async function handleCreateCustomSection(e: React.FormEvent) {
+    e.preventDefault();
+    const title = newSecTitle.trim();
+    if (!title) return;
+    const slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 24);
+    const key = `custom-${slug || "list"}-${Date.now().toString(36).slice(-4)}`;
+    const created: CustomSectionDefinition = {
+      key,
+      title,
+      description: newSecDesc.trim() || "Custom curated list.",
+      color: newSecColor,
+      categories: newSecScope === "all" ? undefined : [newSecScope],
+    };
+    await onUpdateUser({
+      preferences: { customSections: [...customSections, created] },
+    });
+    setNewSecTitle("");
+    setNewSecDesc("");
+    setNewSecColor("violet");
+    setNewSecScope("all");
+    setNewSecOpen(false);
+  }
+
+  async function handleDeleteCustomSection(key: string) {
+    const next = customSections.filter((cs) => cs.key !== key);
+    await onUpdateUser({ preferences: { customSections: next } });
+  }
+
+  async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setImporting(true);
+    setImportMessage(null);
+    try {
+      const content = await file.text();
+      const res = await fetch("/api/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          format: importMode,
+          content,
+          defaultYear: activeYear,
+        }),
+      });
+      const data = (await res.json()) as {
+        importedCount?: number;
+        yearsAdded?: number[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setImportMessage(data.error || "Import failed.");
+        return;
+      }
+      const count = data.importedCount ?? 0;
+      setImportMessage(
+        count > 0
+          ? `Imported ${count} new title${count === 1 ? "" : "s"}!`
+          : "No new titles found (duplicates skipped)."
+      );
+      if (onDataImported) await onDataImported();
+    } catch {
+      setImportMessage("Could not read file. Try again.");
+    } finally {
+      setImporting(false);
+    }
+  }
+
   const previewSections = getSectionsForCategory(
     activeCategory,
-    preferences.visibleSections
+    preferences.visibleSections,
+    sectionOverrides,
+    customSections
   );
 
   const enabledCategoryLabels = CATEGORIES.filter((c) =>
@@ -110,13 +251,11 @@ export function SettingsDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Backdrop */}
       <div
         onClick={onClose}
         className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
       />
 
-      {/* Drawer panel */}
       <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-primary)] shadow-2xl">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-[var(--border-subtle)] px-6 py-5">
@@ -236,9 +375,7 @@ export function SettingsDrawer({
                       className="h-3.5 w-3.5 shrink-0 rounded-sm border border-white/20"
                       style={{ backgroundColor: palette.swatch }}
                     />
-                    <span className="truncate font-medium">
-                      {palette.label}
-                    </span>
+                    <span className="truncate font-medium">{palette.label}</span>
                   </button>
                 );
               })}
@@ -270,11 +407,7 @@ export function SettingsDrawer({
                       className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${
                         enabled ? "" : "bg-[var(--border-strong)]"
                       }`}
-                      style={
-                        enabled
-                          ? { backgroundColor: "var(--accent)" }
-                          : undefined
-                      }
+                      style={enabled ? { backgroundColor: "var(--accent)" } : undefined}
                     >
                       <span
                         className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${
@@ -288,51 +421,274 @@ export function SettingsDrawer({
             </div>
           </div>
 
-          {/* Main Screen Sections Toggle */}
+          {/* Sections Toggle & Rename */}
           <div>
-            <p className="font-mono-label mb-1 text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
-              SECTIONS TO SHOW
-            </p>
-            <p className="mb-2.5 text-[11px] text-[var(--text-secondary)]">
-              Pick which curated lists appear inside your categories.
-            </p>
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div>
+                <p className="font-mono-label text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
+                  SECTIONS &amp; CUSTOM LISTS
+                </p>
+                <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                  Toggle, rename, or create your own sections.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNewSecOpen((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--accent)] transition hover:border-[var(--accent)]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New
+              </button>
+            </div>
+
+            {newSecOpen && (
+              <form
+                onSubmit={handleCreateCustomSection}
+                className="mb-3 space-y-2.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--bg-elevated)] p-3.5"
+              >
+                <input
+                  type="text"
+                  required
+                  value={newSecTitle}
+                  onChange={(e) => setNewSecTitle(e.target.value)}
+                  placeholder="Section name (e.g. Comfort Rewatches)"
+                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={newSecDesc}
+                  onChange={(e) => setNewSecDesc(e.target.value)}
+                  placeholder="Short description (optional)"
+                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {SECTION_COLORS.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setNewSecColor(c.id)}
+                        title={c.label}
+                        className={`h-5 w-5 rounded-full border-2 transition ${
+                          newSecColor === c.id ? "scale-110 border-white" : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      />
+                    ))}
+                  </div>
+                  <select
+                    value={newSecScope}
+                    onChange={(e) => setNewSecScope(e.target.value as "all" | CategoryId)}
+                    className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1 text-[11px] text-[var(--text-primary)] focus:outline-none"
+                  >
+                    <option value="all">All Categories</option>
+                    {CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label} only
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setNewSecOpen(false)}
+                    className="rounded-md border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-md px-3 py-1 text-[11px] font-semibold"
+                    style={{
+                      backgroundColor: "var(--accent)",
+                      color: "var(--accent-contrast)",
+                    }}
+                  >
+                    Create Section
+                  </button>
+                </div>
+              </form>
+            )}
+
             <div className="space-y-2">
               {SECTIONS.map((sec) => {
                 const enabled = preferences.visibleSections.includes(sec.key);
+                const ov = sectionOverrides[sec.key];
+                const displayTitle = ov?.title?.trim() || sec.getTitle(activeYear);
+                const displayDesc =
+                  ov?.description?.trim() || sec.getDescription(activeYear, activeCategory);
+                const isEditing = editingSectionKey === sec.key;
+
                 return (
-                  <button
+                  <div
                     key={sec.key}
-                    type="button"
-                    onClick={() => toggleSection(sec.key)}
-                    className="flex w-full items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-left transition hover:border-[var(--border-strong)]"
+                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5"
                   >
-                    <div>
-                      <span className="block text-xs font-medium text-[var(--text-primary)]">
-                        {sec.getTitle(activeYear)}
-                      </span>
-                      {sec.categories && (
-                        <span className="text-[10px] text-[var(--text-muted)]">
-                          Movies only
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium text-[var(--text-primary)]">
+                          {displayTitle}
                         </span>
-                      )}
-                    </div>
-                    <span
-                      className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${
-                        enabled ? "" : "bg-[var(--border-strong)]"
-                      }`}
-                      style={
-                        enabled
-                          ? { backgroundColor: "var(--accent)" }
-                          : undefined
-                      }
-                    >
-                      <span
-                        className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                          enabled ? "translate-x-4" : "translate-x-0"
+                        {sec.categories && (
+                          <span className="text-[10px] text-[var(--text-muted)]">
+                            Movies only
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Rename ${displayTitle}`}
+                        onClick={() => startRenameSection(sec.key, displayTitle, displayDesc)}
+                        className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleSection(sec.key)}
+                        className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition ${
+                          enabled ? "" : "bg-[var(--border-strong)]"
                         }`}
-                      />
-                    </span>
-                  </button>
+                        style={enabled ? { backgroundColor: "var(--accent)" } : undefined}
+                      >
+                        <span
+                          className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                            enabled ? "translate-x-4" : "translate-x-0"
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {isEditing && (
+                      <form onSubmit={handleSaveRename} className="mt-2.5 space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
+                        <input
+                          type="text"
+                          required
+                          value={renameTitle}
+                          onChange={(e) => setRenameTitle(e.target.value)}
+                          className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={renameDesc}
+                          onChange={(e) => setRenameDesc(e.target.value)}
+                          placeholder="Description"
+                          className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                          {ov ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleResetSection(sec.key)}
+                              className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              Reset
+                            </button>
+                          ) : (
+                            <span />
+                          )}
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setEditingSectionKey(null)}
+                              className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[10px] text-[var(--text-secondary)]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              className="rounded px-2.5 py-1 text-[10px] font-semibold"
+                              style={{
+                                backgroundColor: "var(--accent)",
+                                color: "var(--accent-contrast)",
+                              }}
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Custom Sections list */}
+              {customSections.map((cs) => {
+                const isEditing = editingSectionKey === cs.key;
+                const hex = getSectionColorHex(cs.color);
+                return (
+                  <div
+                    key={cs.key}
+                    className="rounded-lg border border-[var(--border-subtle)] border-l-2 bg-[var(--bg-elevated)] px-3.5 py-2.5"
+                    style={{ borderLeftColor: hex }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium text-[var(--text-primary)]">
+                          {cs.title}
+                        </span>
+                        <span className="text-[10px] text-[var(--text-muted)]">
+                          Custom{cs.categories?.length ? ` · ${cs.categories.join(", ")}` : " · All categories"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => startRenameSection(cs.key, cs.title, cs.description)}
+                        className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteCustomSection(cs.key)}
+                        aria-label={`Delete ${cs.title}`}
+                        className="rounded p-1 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+
+                    {isEditing && (
+                      <form onSubmit={handleSaveRename} className="mt-2.5 space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
+                        <input
+                          type="text"
+                          required
+                          value={renameTitle}
+                          onChange={(e) => setRenameTitle(e.target.value)}
+                          className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={renameDesc}
+                          onChange={(e) => setRenameDesc(e.target.value)}
+                          className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                        />
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingSectionKey(null)}
+                            className="rounded border border-[var(--border-subtle)] px-2 py-1 text-[10px] text-[var(--text-secondary)]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            className="rounded px-2.5 py-1 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: "var(--accent)",
+                              color: "var(--accent-contrast)",
+                            }}
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -365,9 +721,7 @@ export function SettingsDrawer({
                 })
               }
               className="w-full rounded-lg border border-[var(--border-subtle)] border-l-2 bg-[var(--bg-elevated)] p-3.5 text-left transition hover:border-[var(--border-strong)]"
-              style={{
-                borderLeftColor: "var(--accent)",
-              }}
+              style={{ borderLeftColor: "var(--accent)" }}
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
@@ -382,9 +736,7 @@ export function SettingsDrawer({
                 </div>
                 <span
                   className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition ${
-                    !preferences.noRewatchesRule
-                      ? ""
-                      : "bg-[var(--border-strong)]"
+                    !preferences.noRewatchesRule ? "" : "bg-[var(--border-strong)]"
                   }`}
                   style={
                     !preferences.noRewatchesRule
@@ -394,9 +746,7 @@ export function SettingsDrawer({
                 >
                   <span
                     className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                      !preferences.noRewatchesRule
-                        ? "translate-x-4"
-                        : "translate-x-0"
+                      !preferences.noRewatchesRule ? "translate-x-4" : "translate-x-0"
                     }`}
                   />
                 </span>
@@ -409,6 +759,81 @@ export function SettingsDrawer({
             </button>
           </div>
 
+          {/* Import / Export Backup */}
+          <div className="space-y-2.5">
+            <p className="font-mono-label text-[10px] tracking-[0.2em] text-[var(--text-muted)] uppercase">
+              BACKUP &amp; IMPORT
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href="/api/export?format=json"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export JSON
+              </a>
+              <a
+                href="/api/export?format=csv"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </a>
+            </div>
+
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 p-3">
+              <div className="mb-2 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setImportMode("json")}
+                  className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase ${
+                    importMode === "json"
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                      : "text-[var(--text-muted)]"
+                  }`}
+                >
+                  JSON Backup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportMode("letterboxd")}
+                  className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase ${
+                    importMode === "letterboxd"
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                      : "text-[var(--text-muted)]"
+                  }`}
+                >
+                  Letterboxd CSV
+                </button>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={importMode === "json" ? ".json,application/json" : ".csv,text/csv"}
+                className="hidden"
+                onChange={(e) => void handleFileSelected(e)}
+              />
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] disabled:opacity-50"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {importing
+                  ? "Importing..."
+                  : importMode === "json"
+                  ? "Upload Wrapped JSON Backup"
+                  : "Upload Letterboxd Movies CSV"}
+              </button>
+              {importMessage && (
+                <p className="mt-2 text-[11px] text-[var(--accent)]">
+                  {importMessage}
+                </p>
+              )}
+            </div>
+          </div>
+
           {/* How sections are listed */}
           <div>
             <div className="mb-2.5 flex items-center gap-2">
@@ -419,15 +844,7 @@ export function SettingsDrawer({
             </div>
             <div className="space-y-2">
               {previewSections.map((sec) => {
-                const accentHex =
-                  sec.color === "blue"
-                    ? "#38a3e0"
-                    : sec.color === "emerald"
-                    ? "#28c281"
-                    : sec.color === "amber"
-                    ? "#eab308"
-                    : "#e0526d";
-
+                const accentHex = getSectionColorHex(sec.color);
                 return (
                   <div
                     key={sec.key}

@@ -98,7 +98,22 @@ export async function searchMedia(
 
   if (category === "games") {
     if (rawgKey) return searchRawgGames(q, rawgKey);
-    return searchSteamGames(q);
+    const [steamResults, wikiResults] = await Promise.all([
+      searchSteamGames(q),
+      searchWikipediaGames(q),
+    ]);
+    const seen = new Set(
+      steamResults.map((r) => r.title.toLowerCase().replace(/[^a-z0-9]/g, ""))
+    );
+    const merged = [...steamResults];
+    for (const w of wikiResults) {
+      const key = w.title.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(w);
+      }
+    }
+    return merged.slice(0, 12);
   }
 
   return [];
@@ -549,6 +564,8 @@ export async function fetchMediaDetails(
     details = await fetchRawgDetails(externalId, rawgKey);
   } else if (source === "steam") {
     details = await fetchSteamDetails(externalId);
+  } else if (source === "wikipedia") {
+    details = await fetchWikipediaGameDetails(externalId);
   }
 
   if (details && !details.trailerYoutubeId) {
@@ -1180,6 +1197,138 @@ async function fetchJikanDetails(
       ? `https://www.youtube.com/watch?v=${youtubeId}`
       : a.trailer?.url ?? null,
   };
+}
+
+async function searchWikipediaGames(q: string): Promise<MediaSearchResult[]> {
+  try {
+    const res = await fetch(
+      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+        `${q} video game`
+      )}&format=json&srlimit=6`,
+      {
+        headers: { "User-Agent": "WrappedApp/0.1" },
+        signal: AbortSignal.timeout(4500),
+      }
+    );
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as {
+      query?: { search?: Array<{ title?: string; snippet?: string }> };
+    };
+    const candidates = (data.query?.search ?? [])
+      .map((s) => ({ title: s.title ?? "", snippet: stripHtml(s.snippet) }))
+      .filter(
+        (s) =>
+          s.title &&
+          !/^List of /i.test(s.title) &&
+          !/\(disambiguation\)/i.test(s.title) &&
+          /video game|game|action-adventure|role-playing|platformer|shooter|developed by|published by|nintendo|playstation|xbox/i.test(
+            `${s.title} ${s.snippet}`
+          )
+      )
+      .slice(0, 5);
+
+    const summaries = await Promise.all(
+      candidates.map(async (c): Promise<MediaSearchResult | null> => {
+        try {
+          const sumRes = await fetch(
+            `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+              c.title.replace(/\s+/g, "_")
+            )}`,
+            {
+              headers: { "User-Agent": "WrappedApp/0.1" },
+              signal: AbortSignal.timeout(3500),
+            }
+          );
+          if (!sumRes.ok) return null;
+          const sum = (await sumRes.json()) as {
+            title?: string;
+            description?: string;
+            extract?: string;
+            thumbnail?: { source?: string };
+          };
+          const desc = `${sum.description ?? ""} ${sum.extract ?? ""}`;
+          if (!/video game|action|role-playing|platform|puzzle|shooter|strategy|racing|fighting|survival|adventure game/i.test(desc)) {
+            return null;
+          }
+          const yearMatch = desc.match(/\b(19[7-9]\d|20[0-3]\d)\b/);
+          const cleanTitle = (sum.title || c.title).replace(/\s*\([^)]*video game\)$/i, "").trim();
+          return {
+            externalId: c.title,
+            source: "wikipedia",
+            title: cleanTitle,
+            releaseYear: yearMatch?.[1] ?? "—",
+            posterUrl: sum.thumbnail?.source ?? null,
+            subtitle: sum.description || "Console / Video Game",
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    return summaries.filter((s): s is MediaSearchResult => s !== null);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchWikipediaGameDetails(
+  pageTitle: string
+): Promise<MediaDetailsPayload | null> {
+  try {
+    const res = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+        pageTitle.replace(/\s+/g, "_")
+      )}`,
+      {
+        headers: { "User-Agent": "WrappedApp/0.1" },
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const sum = (await res.json()) as {
+      title?: string;
+      description?: string;
+      extract?: string;
+      thumbnail?: { source?: string };
+      originalimage?: { source?: string };
+    };
+    const extract = sum.extract?.trim() || "No synopsis available.";
+    const yearMatch = `${sum.description ?? ""} ${extract}`.match(
+      /\b(19[7-9]\d|20[0-3]\d)\b/
+    );
+    const devMatch = extract.match(
+      /developed by ([A-Z][A-Za-z0-9 .'-]+?)(?: and published|,|;|\.)/
+    );
+    const genreMatch = extract.match(
+      /\bis a \d{4} ([a-z][a-z -]{2,30}) game\b/i
+    );
+    const cleanTitle = (sum.title || pageTitle)
+      .replace(/\s*\([^)]*video game\)$/i, "")
+      .trim();
+    const genre = genreMatch?.[1]
+      ? genreMatch[1].replace(/\b\w/g, (m) => m.toUpperCase()).trim()
+      : undefined;
+    const creator = devMatch?.[1]?.trim();
+
+    return {
+      externalId: pageTitle,
+      source: "wikipedia",
+      title: cleanTitle,
+      releaseYear: yearMatch?.[1] ?? "—",
+      creator,
+      genres: genre ? [genre] : [],
+      subgenre: genre,
+      synopsis: extract,
+      posterUrl: sum.thumbnail?.source || sum.originalimage?.source || null,
+      cast: creator ? [{ name: creator, role: "Developer", imageUrl: null }] : [],
+      trailerYoutubeId: null,
+      trailerUrl: null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function fetchRawgDetails(

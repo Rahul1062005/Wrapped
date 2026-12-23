@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  BarChart3,
   Calendar,
+  Crown,
   ExternalLink,
   Globe,
   NotebookPen,
   Play,
+  Star,
   User,
   Users,
   X,
@@ -14,7 +17,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   CATEGORIES,
-  SECTIONS,
+  getAllSections,
   getCategoryMeta,
   getSectionsForCategory,
 } from "@/lib/catalog";
@@ -25,6 +28,7 @@ import type {
 } from "@/lib/types";
 import { LongArrow } from "./LongArrow";
 import { SectionBanner } from "./SectionBanner";
+import { StatsModal } from "./StatsModal";
 
 interface SharedWrappedClientProps {
   year: number;
@@ -62,6 +66,7 @@ export function SharedWrappedClient({
     null
   );
   const [showTrailer, setShowTrailer] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
 
   // Apply owner's saved theme palette & appearance mode
   useEffect(() => {
@@ -93,9 +98,15 @@ export function SharedWrappedClient({
         ]
       : null;
 
+  const allSections = getAllSections(
+    owner.preferences.sectionOverrides,
+    owner.preferences.customSections
+  );
   const categorySections = getSectionsForCategory(
     activeCategory,
-    owner.preferences.visibleSections
+    owner.preferences.visibleSections,
+    owner.preferences.sectionOverrides,
+    owner.preferences.customSections
   );
 
   const allExpanded =
@@ -122,7 +133,7 @@ export function SharedWrappedClient({
     ? getCategoryMeta(selectedItem.category)
     : null;
   const selectedSectionMeta = selectedItem
-    ? SECTIONS.find((s) => s.key === selectedItem.section)
+    ? allSections.find((s) => s.key === selectedItem.section)
     : null;
   const selectedYoutubeSearch = selectedItem
     ? `https://www.youtube.com/results?search_query=${encodeURIComponent(
@@ -150,12 +161,22 @@ export function SharedWrappedClient({
           </span>
         </div>
 
-        <Link
-          href="/"
-          className="inline-flex h-9 shrink-0 items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
-        >
-          Open Wrapped
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setStatsOpen(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
+            Stats
+          </button>
+          <Link
+            href="/"
+            className="inline-flex h-9 shrink-0 items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            Open Wrapped
+          </Link>
+        </div>
       </header>
 
       {/* Hero Section */}
@@ -347,6 +368,18 @@ export function SharedWrappedClient({
                 {selectedSectionMeta && (
                   <span className="rounded border border-[var(--border-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]">
                     {selectedSectionMeta.getTitle(year)}
+                  </span>
+                )}
+                {selectedItem.isTopPick && (
+                  <span className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300 uppercase">
+                    <Crown className="h-3 w-3 fill-amber-300" />
+                    Pick of {year}
+                  </span>
+                )}
+                {typeof selectedItem.rating === "number" && (
+                  <span className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-black/30 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+                    <Star className="h-3 w-3 fill-amber-300" />
+                    {selectedItem.rating}/10
                   </span>
                 )}
               </div>
@@ -543,6 +576,14 @@ export function SharedWrappedClient({
           </div>
         </div>
       )}
+      <StatsModal
+        open={statsOpen}
+        onClose={() => setStatsOpen(false)}
+        displayName={owner.displayName}
+        year={year}
+        palette={owner.preferences.palette}
+        items={items}
+      />
     </div>
   );
 }

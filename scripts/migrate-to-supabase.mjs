@@ -75,6 +75,9 @@ const items = (db.items ?? []).map((i) => ({
   trailer_url: i.trailerUrl ?? null,
   is_rewatch: Boolean(i.isRewatch),
   personal_note: i.personalNote ?? null,
+  rating: typeof i.rating === "number" ? i.rating : null,
+  is_top_pick: Boolean(i.isTopPick),
+  sort_order: typeof i.sortOrder === "number" ? i.sortOrder : 0,
   added_at: i.addedAt,
 }));
 

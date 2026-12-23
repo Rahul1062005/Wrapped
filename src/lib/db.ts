@@ -69,6 +69,9 @@ interface SupabaseItemRow {
   trailer_url: string | null;
   is_rewatch: boolean;
   personal_note: string | null;
+  rating: number | null;
+  is_top_pick: boolean;
+  sort_order: number;
   added_at: string;
 }
 
@@ -116,7 +119,12 @@ function mapUserRow(row: SupabaseUserRow): StoredUser {
     passwordHash: row.password_hash,
     years: Array.isArray(row.years) ? row.years : [row.active_year],
     activeYear: row.active_year,
-    preferences: row.preferences,
+    preferences: {
+      ...DEFAULT_PREFERENCES,
+      ...row.preferences,
+      customSections: row.preferences?.customSections ?? [],
+      sectionOverrides: row.preferences?.sectionOverrides ?? {},
+    },
     createdAt: row.created_at,
   };
 }
@@ -144,6 +152,9 @@ function mapItemRow(row: SupabaseItemRow): WrappedItem {
     trailerUrl: row.trailer_url,
     isRewatch: Boolean(row.is_rewatch),
     personalNote: row.personal_note ?? undefined,
+    rating: row.rating !== null && row.rating !== undefined ? Number(row.rating) : null,
+    isTopPick: Boolean(row.is_top_pick),
+    sortOrder: Number.isFinite(row.sort_order) ? Number(row.sort_order) : 0,
     addedAt: row.added_at,
   };
 }
@@ -157,6 +168,15 @@ function mapShareRow(row: SupabaseShareRow): ShareLink {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+function sortItems(items: WrappedItem[]): WrappedItem[] {
+  return [...items].sort((a, b) => {
+    const ao = a.sortOrder ?? 0;
+    const bo = b.sortOrder ?? 0;
+    if (ao !== bo) return ao - bo;
+    return a.addedAt.localeCompare(b.addedAt);
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -201,7 +221,15 @@ async function mutateDb<T>(
 
 export function toSafeUser(user: StoredUser): SafeUser {
   const { passwordHash: _ignored, ...safe } = user;
-  return safe;
+  return {
+    ...safe,
+    preferences: {
+      ...DEFAULT_PREFERENCES,
+      ...safe.preferences,
+      customSections: safe.preferences?.customSections ?? [],
+      sectionOverrides: safe.preferences?.sectionOverrides ?? {},
+    },
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -250,6 +278,8 @@ export async function createUser(input: {
     ...DEFAULT_PREFERENCES,
     visibleCategories: [...DEFAULT_PREFERENCES.visibleCategories],
     visibleSections: [...DEFAULT_PREFERENCES.visibleSections],
+    customSections: [],
+    sectionOverrides: {},
   };
 
   const sb = getSupabaseConfig();
@@ -376,6 +406,20 @@ export async function addYearToUser(
 /*                                    ITEMS                                   */
 /* -------------------------------------------------------------------------- */
 
+export async function getAllUserItems(userId: string): Promise<WrappedItem[]> {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    const rows = await sbFetch<SupabaseItemRow[]>(
+      sb,
+      `wrapped_items?user_id=eq.${encodeURIComponent(userId)}&select=*&order=year.desc,sort_order.asc,added_at.asc`
+    );
+    return (rows ?? []).map(mapItemRow);
+  }
+
+  const db = await ensureDb();
+  return sortItems(db.items.filter((item) => item.userId === userId));
+}
+
 export async function getUserItemsForYear(
   userId: string,
   year: number
@@ -384,13 +428,15 @@ export async function getUserItemsForYear(
   if (sb) {
     const rows = await sbFetch<SupabaseItemRow[]>(
       sb,
-      `wrapped_items?user_id=eq.${encodeURIComponent(userId)}&year=eq.${year}&select=*&order=added_at.asc`
+      `wrapped_items?user_id=eq.${encodeURIComponent(userId)}&year=eq.${year}&select=*&order=sort_order.asc,added_at.asc`
     );
     return (rows ?? []).map(mapItemRow);
   }
 
   const db = await ensureDb();
-  return db.items.filter((item) => item.userId === userId && item.year === year);
+  return sortItems(
+    db.items.filter((item) => item.userId === userId && item.year === year)
+  );
 }
 
 export async function addItemForUser(
@@ -399,6 +445,26 @@ export async function addItemForUser(
 ): Promise<WrappedItem> {
   const sb = getSupabaseConfig();
   if (sb) {
+    const existing = await sbFetch<Array<{ sort_order: number }>>(
+      sb,
+      `wrapped_items?user_id=eq.${encodeURIComponent(userId)}&year=eq.${input.year}&category=eq.${encodeURIComponent(input.category)}&section=eq.${encodeURIComponent(input.section)}&select=sort_order`
+    );
+    const maxOrder = (existing ?? []).reduce(
+      (max, r) => Math.max(max, r.sort_order ?? 0),
+      -1
+    );
+
+    if (input.isTopPick) {
+      await sbFetch(
+        sb,
+        `wrapped_items?user_id=eq.${encodeURIComponent(userId)}&year=eq.${input.year}&category=eq.${encodeURIComponent(input.category)}&is_top_pick=eq.true`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ is_top_pick: false }),
+        }
+      );
+    }
+
     const id = crypto.randomUUID();
     const rows = await sbFetch<SupabaseItemRow[]>(sb, "wrapped_items", {
       method: "POST",
@@ -425,6 +491,13 @@ export async function addItemForUser(
         trailer_url: input.trailerUrl ?? null,
         is_rewatch: Boolean(input.isRewatch),
         personal_note: input.personalNote ?? null,
+        rating:
+          typeof input.rating === "number" && Number.isFinite(input.rating)
+            ? input.rating
+            : null,
+        is_top_pick: Boolean(input.isTopPick),
+        sort_order:
+          typeof input.sortOrder === "number" ? input.sortOrder : maxOrder + 1,
         added_at: new Date().toISOString(),
       }),
     });
@@ -432,10 +505,41 @@ export async function addItemForUser(
   }
 
   return mutateDb((db) => {
+    const sectionItems = db.items.filter(
+      (i) =>
+        i.userId === userId &&
+        i.year === input.year &&
+        i.category === input.category &&
+        i.section === input.section
+    );
+    const maxOrder = sectionItems.reduce(
+      (max, i) => Math.max(max, i.sortOrder ?? 0),
+      -1
+    );
+
+    if (input.isTopPick) {
+      for (const existing of db.items) {
+        if (
+          existing.userId === userId &&
+          existing.year === input.year &&
+          existing.category === input.category
+        ) {
+          existing.isTopPick = false;
+        }
+      }
+    }
+
     const item: WrappedItem = {
       ...input,
       id: crypto.randomUUID(),
       userId,
+      rating:
+        typeof input.rating === "number" && Number.isFinite(input.rating)
+          ? input.rating
+          : null,
+      isTopPick: Boolean(input.isTopPick),
+      sortOrder:
+        typeof input.sortOrder === "number" ? input.sortOrder : maxOrder + 1,
       addedAt: new Date().toISOString(),
     };
     db.items.push(item);
@@ -474,19 +578,21 @@ export async function getRelatedItemsForSection(
   if (sb) {
     const rows = await sbFetch<SupabaseItemRow[]>(
       sb,
-      `wrapped_items?user_id=eq.${encodeURIComponent(userId)}&year=eq.${year}&category=eq.${encodeURIComponent(category)}&section=eq.${encodeURIComponent(section)}&id=neq.${encodeURIComponent(excludeId)}&select=*&order=added_at.asc`
+      `wrapped_items?user_id=eq.${encodeURIComponent(userId)}&year=eq.${year}&category=eq.${encodeURIComponent(category)}&section=eq.${encodeURIComponent(section)}&id=neq.${encodeURIComponent(excludeId)}&select=*&order=sort_order.asc,added_at.asc`
     );
     return (rows ?? []).map(mapItemRow);
   }
 
   const db = await ensureDb();
-  return db.items.filter(
-    (item) =>
-      item.userId === userId &&
-      item.year === year &&
-      item.category === category &&
-      item.section === section &&
-      item.id !== excludeId
+  return sortItems(
+    db.items.filter(
+      (item) =>
+        item.userId === userId &&
+        item.year === year &&
+        item.category === category &&
+        item.section === section &&
+        item.id !== excludeId
+    )
   );
 }
 
@@ -496,12 +602,33 @@ export async function updateItemForUser(
   updates: Partial<
     Pick<
       WrappedItem,
-      "trailerYoutubeId" | "trailerUrl" | "personalNote" | "isRewatch" | "section"
+      | "trailerYoutubeId"
+      | "trailerUrl"
+      | "personalNote"
+      | "isRewatch"
+      | "section"
+      | "rating"
+      | "isTopPick"
+      | "sortOrder"
     >
   >
 ): Promise<WrappedItem | null> {
   const sb = getSupabaseConfig();
   if (sb) {
+    const current = await getItemByIdForUser(userId, itemId);
+    if (!current) return null;
+
+    if (updates.isTopPick === true) {
+      await sbFetch(
+        sb,
+        `wrapped_items?user_id=eq.${encodeURIComponent(userId)}&year=eq.${current.year}&category=eq.${encodeURIComponent(current.category)}&is_top_pick=eq.true`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ is_top_pick: false }),
+        }
+      );
+    }
+
     const patch: Record<string, unknown> = {};
     if (updates.trailerYoutubeId !== undefined) {
       patch.trailer_youtube_id = updates.trailerYoutubeId;
@@ -517,6 +644,15 @@ export async function updateItemForUser(
     }
     if (updates.section !== undefined) {
       patch.section = updates.section;
+    }
+    if (updates.rating !== undefined) {
+      patch.rating = updates.rating;
+    }
+    if (updates.isTopPick !== undefined) {
+      patch.is_top_pick = updates.isTopPick;
+    }
+    if (updates.sortOrder !== undefined) {
+      patch.sort_order = updates.sortOrder;
     }
 
     const rows = await sbFetch<SupabaseItemRow[]>(
@@ -537,6 +673,18 @@ export async function updateItemForUser(
     );
     if (!item) return null;
 
+    if (updates.isTopPick === true) {
+      for (const other of db.items) {
+        if (
+          other.userId === userId &&
+          other.year === item.year &&
+          other.category === item.category
+        ) {
+          other.isTopPick = false;
+        }
+      }
+    }
+
     if (updates.trailerYoutubeId !== undefined) {
       item.trailerYoutubeId = updates.trailerYoutubeId;
     }
@@ -552,8 +700,173 @@ export async function updateItemForUser(
     if (updates.section !== undefined) {
       item.section = updates.section;
     }
+    if (updates.rating !== undefined) {
+      item.rating = updates.rating;
+    }
+    if (updates.isTopPick !== undefined) {
+      item.isTopPick = updates.isTopPick;
+    }
+    if (updates.sortOrder !== undefined) {
+      item.sortOrder = updates.sortOrder;
+    }
     return item;
   });
+}
+
+export async function reorderItemsForSection(
+  userId: string,
+  year: number,
+  category: CategoryId,
+  section: SectionKey,
+  orderedIds: string[]
+): Promise<boolean> {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    await Promise.all(
+      orderedIds.map((id, idx) =>
+        sbFetch(
+          sb,
+          `wrapped_items?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}&year=eq.${year}&category=eq.${encodeURIComponent(category)}&section=eq.${encodeURIComponent(section)}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ sort_order: idx }),
+          }
+        )
+      )
+    );
+    return true;
+  }
+
+  return mutateDb((db) => {
+    const orderMap = new Map(orderedIds.map((id, idx) => [id, idx]));
+    for (const item of db.items) {
+      if (
+        item.userId === userId &&
+        item.year === year &&
+        item.category === category &&
+        item.section === section
+      ) {
+        const nextOrder = orderMap.get(item.id);
+        if (nextOrder !== undefined) {
+          item.sortOrder = nextOrder;
+        }
+      }
+    }
+    return true;
+  });
+}
+
+export async function importItemsForUser(
+  userId: string,
+  itemsToImport: Array<Omit<WrappedItem, "id" | "userId" | "addedAt">>
+): Promise<{ importedCount: number; yearsAdded: number[] }> {
+  if (itemsToImport.length === 0) {
+    return { importedCount: 0, yearsAdded: [] };
+  }
+
+  const user = await findUserById(userId);
+  const existingYears = new Set(user?.years ?? []);
+  const newYears = new Set<number>();
+  for (const item of itemsToImport) {
+    if (!existingYears.has(item.year)) newYears.add(item.year);
+  }
+
+  const existingItems = await getAllUserItems(userId);
+  const existingKeys = new Set(
+    existingItems.map(
+      (i) => `${i.year}|${i.category}|${i.section}|${i.title.trim().toLowerCase()}`
+    )
+  );
+
+  const uniqueItems = itemsToImport.filter((i) => {
+    const key = `${i.year}|${i.category}|${i.section}|${i.title.trim().toLowerCase()}`;
+    if (existingKeys.has(key)) return false;
+    existingKeys.add(key);
+    return true;
+  });
+
+  if (uniqueItems.length === 0) {
+    return { importedCount: 0, yearsAdded: [] };
+  }
+
+  const sb = getSupabaseConfig();
+  if (sb) {
+    const now = new Date().toISOString();
+    const rows = uniqueItems.map((input, idx) => ({
+      id: crypto.randomUUID(),
+      user_id: userId,
+      year: input.year,
+      category: input.category,
+      section: input.section,
+      external_id: input.externalId || input.title.trim().toLowerCase(),
+      source: input.source || "manual",
+      title: input.title.trim(),
+      release_year: input.releaseYear || String(input.year),
+      language: input.language ?? null,
+      subgenre: input.subgenre ?? null,
+      creator: input.creator ?? null,
+      genres: Array.isArray(input.genres) ? input.genres : [],
+      synopsis: input.synopsis || "No synopsis available.",
+      poster_url: input.posterUrl ?? null,
+      backdrop_url: input.backdropUrl ?? null,
+      cast_members: Array.isArray(input.cast) ? input.cast : [],
+      trailer_youtube_id: input.trailerYoutubeId ?? null,
+      trailer_url: input.trailerUrl ?? null,
+      is_rewatch: Boolean(input.isRewatch),
+      personal_note: input.personalNote ?? null,
+      rating:
+        typeof input.rating === "number" && Number.isFinite(input.rating)
+          ? input.rating
+          : null,
+      is_top_pick: false,
+      sort_order: typeof input.sortOrder === "number" ? input.sortOrder : idx,
+      added_at: now,
+    }));
+
+    // Insert in chunks of 50 to avoid large request bodies
+    for (let i = 0; i < rows.length; i += 50) {
+      await sbFetch(sb, "wrapped_items", {
+        method: "POST",
+        body: JSON.stringify(rows.slice(i, i + 50)),
+      });
+    }
+  } else {
+    await mutateDb((db) => {
+      const now = new Date().toISOString();
+      uniqueItems.forEach((input, idx) => {
+        db.items.push({
+          ...input,
+          id: crypto.randomUUID(),
+          userId,
+          title: input.title.trim(),
+          externalId: input.externalId || input.title.trim().toLowerCase(),
+          source: input.source || "manual",
+          releaseYear: input.releaseYear || String(input.year),
+          genres: Array.isArray(input.genres) ? input.genres : [],
+          synopsis: input.synopsis || "No synopsis available.",
+          posterUrl: input.posterUrl ?? null,
+          cast: Array.isArray(input.cast) ? input.cast : [],
+          isRewatch: Boolean(input.isRewatch),
+          rating:
+            typeof input.rating === "number" && Number.isFinite(input.rating)
+              ? input.rating
+              : null,
+          isTopPick: false,
+          sortOrder: typeof input.sortOrder === "number" ? input.sortOrder : idx,
+          addedAt: now,
+        });
+      });
+    });
+  }
+
+  for (const yr of newYears) {
+    await addYearToUser(userId, yr);
+  }
+
+  return {
+    importedCount: uniqueItems.length,
+    yearsAdded: Array.from(newYears).sort((a, b) => b - a),
+  };
 }
 
 export async function deleteItemForUser(
@@ -723,9 +1036,9 @@ export async function getSharedWrappedByToken(token: string): Promise<{
   const owner = db.users.find((u) => u.id === share.userId);
   if (!owner) return null;
 
-  const items: PublicWrappedItem[] = db.items
-    .filter((item) => item.userId === owner.id && item.year === share.year)
-    .map(({ userId: _omit, ...publicItem }) => publicItem);
+  const items: PublicWrappedItem[] = sortItems(
+    db.items.filter((item) => item.userId === owner.id && item.year === share.year)
+  ).map(({ userId: _omit, ...publicItem }) => publicItem);
 
   return {
     year: share.year,

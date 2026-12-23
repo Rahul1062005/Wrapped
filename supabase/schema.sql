@@ -19,7 +19,7 @@ create table if not exists public.wrapped_items (
   user_id uuid not null references public.wrapped_users(id) on delete cascade,
   year integer not null,
   category text not null check (category in ('movies', 'series', 'kdramas', 'anime', 'games')),
-  section text not null check (section in ('best-of-year', 'best-watched', 'in-theatres', 'biggest-misses')),
+  section text not null,
   external_id text not null,
   source text not null,
   title text not null,
@@ -36,6 +36,9 @@ create table if not exists public.wrapped_items (
   trailer_url text,
   is_rewatch boolean not null default false,
   personal_note text,
+  rating numeric(3,1) check (rating is null or (rating >= 0 and rating <= 10)),
+  is_top_pick boolean not null default false,
+  sort_order integer not null default 0,
   added_at timestamptz not null default now()
 );
 

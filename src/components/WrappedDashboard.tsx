@@ -1,10 +1,14 @@
 "use client";
 
 import {
+  ArrowLeftRight,
+  BarChart3,
   Calendar,
   Plus,
+  Search,
   Settings,
   Share2,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -16,20 +20,26 @@ import {
 import type {
   CategoryId,
   SafeUser,
+  SectionKey,
   UserPreferences,
   WrappedItem,
 } from "@/lib/types";
 import { AddTitleModal } from "./AddTitleModal";
+import { CompareYearsModal } from "./CompareYearsModal";
 import { LongArrow } from "./LongArrow";
 import { SectionBanner } from "./SectionBanner";
 import { SettingsDrawer } from "./SettingsDrawer";
 import { ShareModal } from "./ShareModal";
+import { StatsModal } from "./StatsModal";
 
 interface WrappedDashboardProps {
   initialUser: SafeUser;
   initialItems: WrappedItem[];
   onLoggedOut: () => void;
 }
+
+type SortMode = "rank" | "rating" | "newest" | "release" | "title";
+type FilterMode = "all" | "top-picks" | "rewatches";
 
 export function WrappedDashboard({
   initialUser,
@@ -54,10 +64,18 @@ export function WrappedDashboard({
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const [newYearInput, setNewYearInput] = useState("");
   const [addModalSection, setAddModalSection] =
     useState<SectionMeta | null>(null);
+
+  // Archive search, filter & sort state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [genreFilter, setGenreFilter] = useState<string>("all");
+  const [filterMode, setFilterMode] = useState<FilterMode>("all");
+  const [sortMode, setSortMode] = useState<SortMode>("rank");
 
   // Sync optional ?category=... when navigating back from a detail page
   useEffect(() => {
@@ -82,12 +100,23 @@ export function WrappedDashboard({
     }
   }, [activeCategory, user.preferences.visibleCategories, visibleCategories]);
 
+  async function refreshCurrentYear(yearToLoad = activeYear) {
+    const res = await fetch(`/api/auth/me?year=${yearToLoad}`);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        user?: SafeUser;
+        items?: WrappedItem[];
+      };
+      if (data.user) setUser(data.user);
+      if (data.items) setItems(data.items);
+    }
+  }
+
   async function handleUpdateUser(updates: {
     displayName?: string;
     activeYear?: number;
     preferences?: Partial<UserPreferences>;
   }) {
-    // Optimistic local state update
     setUser((prev) => ({
       ...prev,
       ...(updates.displayName ? { displayName: updates.displayName } : {}),
@@ -113,13 +142,11 @@ export function WrappedDashboard({
     setYearMenuOpen(false);
     setActiveYear(year);
     setExpandedMap({});
+    setSearchQuery("");
+    setGenreFilter("all");
+    setFilterMode("all");
     await handleUpdateUser({ activeYear: year });
-
-    const res = await fetch(`/api/auth/me?year=${year}`);
-    if (res.ok) {
-      const data = (await res.json()) as { items?: WrappedItem[] };
-      if (data.items) setItems(data.items);
-    }
+    await refreshCurrentYear(year);
   }
 
   async function handleAddYear(e: React.FormEvent) {
@@ -141,13 +168,39 @@ export function WrappedDashboard({
         setExpandedMap({});
         setNewYearInput("");
         setYearMenuOpen(false);
-        const meRes = await fetch(`/api/auth/me?year=${parsed}`);
-        if (meRes.ok) {
-          const meData = (await meRes.json()) as { items?: WrappedItem[] };
-          if (meData.items) setItems(meData.items);
-        }
+        await refreshCurrentYear(parsed);
       }
     }
+  }
+
+  async function handleReorderSection(
+    sectionKey: SectionKey,
+    orderedIds: string[]
+  ) {
+    const orderMap = new Map(orderedIds.map((id, idx) => [id, idx]));
+    setItems((prev) =>
+      prev.map((item) => {
+        if (
+          item.category === activeCategory &&
+          item.section === sectionKey &&
+          orderMap.has(item.id)
+        ) {
+          return { ...item, sortOrder: orderMap.get(item.id) };
+        }
+        return item;
+      })
+    );
+
+    await fetch("/api/items/reorder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        year: activeYear,
+        category: activeCategory,
+        section: sectionKey,
+        orderedIds,
+      }),
+    });
   }
 
   async function handleLogout() {
@@ -165,10 +218,77 @@ export function WrappedDashboard({
           (currentCategoryIndex + 1) % visibleCategories.length
         ]
       : null;
+
   const categorySections = getSectionsForCategory(
     activeCategory,
-    user.preferences.visibleSections
+    user.preferences.visibleSections,
+    user.preferences.sectionOverrides,
+    user.preferences.customSections
   );
+
+  const categoryItems = useMemo(
+    () => items.filter((i) => i.category === activeCategory),
+    [items, activeCategory]
+  );
+
+  const availableGenres = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of categoryItems) {
+      for (const g of item.genres) {
+        if (g.trim()) set.add(g.trim());
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [categoryItems]);
+
+  const isFiltered =
+    searchQuery.trim().length > 0 ||
+    genreFilter !== "all" ||
+    filterMode !== "all" ||
+    sortMode !== "rank";
+
+  function filterAndSortItems(sectionItems: WrappedItem[]): WrappedItem[] {
+    const q = searchQuery.trim().toLowerCase();
+    let list = sectionItems.filter((item) => {
+      if (filterMode === "top-picks" && !item.isTopPick) return false;
+      if (filterMode === "rewatches" && !item.isRewatch) return false;
+      if (genreFilter !== "all" && !item.genres.includes(genreFilter)) {
+        return false;
+      }
+      if (q) {
+        const hay = [
+          item.title,
+          item.creator ?? "",
+          item.personalNote ?? "",
+          item.genres.join(" "),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    list = [...list];
+    if (sortMode === "rank") {
+      list.sort((a, b) => {
+        const ao = a.sortOrder ?? 0;
+        const bo = b.sortOrder ?? 0;
+        if (ao !== bo) return ao - bo;
+        return a.addedAt.localeCompare(b.addedAt);
+      });
+    } else if (sortMode === "rating") {
+      list.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+    } else if (sortMode === "newest") {
+      list.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    } else if (sortMode === "release") {
+      list.sort((a, b) => Number(b.releaseYear || 0) - Number(a.releaseYear || 0));
+    } else if (sortMode === "title") {
+      list.sort((a, b) => a.title.localeCompare(b.title));
+    }
+
+    return list;
+  }
 
   const allExpanded =
     categorySections.length > 0 &&
@@ -198,13 +318,37 @@ export function WrappedDashboard({
           {user.displayName.toUpperCase()} · {activeYear} ARCHIVE
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Stats Button */}
+          <button
+            type="button"
+            onClick={() => setStatsOpen(true)}
+            aria-label="Open stats summary"
+            title="Wrapped Stats & Story Card"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:px-3"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="hidden md:inline">Stats</span>
+          </button>
+
+          {/* Compare Years Button */}
+          <button
+            type="button"
+            onClick={() => setCompareOpen(true)}
+            aria-label="Compare years"
+            title="Compare Wrapped Years"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:px-3"
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="hidden md:inline">Compare</span>
+          </button>
+
           {/* Year Switcher */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setYearMenuOpen((o) => !o)}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)] sm:gap-2 sm:px-3"
             >
               <Calendar className="h-3.5 w-3.5 text-[var(--accent)]" />
               <span>{activeYear}</span>
@@ -278,7 +422,7 @@ export function WrappedDashboard({
             onClick={() => setShareOpen(true)}
             aria-label="Share wrapped"
             title={`Share ${activeYear} Wrapped`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:px-3"
           >
             <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span className="hidden sm:inline">Share</span>
@@ -332,6 +476,7 @@ export function WrappedDashboard({
                 onClick={() => {
                   setActiveCategory(cat.id);
                   setExpandedMap({});
+                  setGenreFilter("all");
                 }}
                 className={`relative shrink-0 py-3.5 text-[13px] font-medium whitespace-nowrap transition sm:text-[15px] ${
                   active
@@ -355,10 +500,9 @@ export function WrappedDashboard({
         </div>
       </nav>
 
-      {/* Active Category Header + Sections */}
+      {/* Active Category Header + Filters + Sections */}
       <main className="w-full px-5 pt-10 pb-20 sm:px-10 sm:pt-12 lg:px-14">
         <div className="mx-auto w-full max-w-[990px]">
-          {/* Category Centered Heading (interactive Next-Category button) */}
           <div className="text-center">
             <p className="font-mono-label text-[11px] tracking-[0.26em] text-[var(--accent)] uppercase">
               CATEGORY
@@ -370,6 +514,7 @@ export function WrappedDashboard({
                   if (nextCategoryMeta) {
                     setActiveCategory(nextCategoryMeta.id);
                     setExpandedMap({});
+                    setGenreFilter("all");
                   }
                 }}
                 title={
@@ -400,12 +545,79 @@ export function WrappedDashboard({
             </p>
           </div>
 
-          {/* Expand All Control */}
-          <div className="mt-5 flex justify-end border-b border-[var(--border-subtle)] pb-4">
+          {/* Search, Filter, Sort & Expand Bar */}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] pb-4">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              {categoryItems.length > 0 && (
+                <>
+                  <div className="relative min-w-[170px] flex-1 sm:max-w-[240px]">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={`Filter ${activeCategoryMeta.label.toLowerCase()}...`}
+                      className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 pr-7 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery("")}
+                        aria-label="Clear filter"
+                        className="absolute top-1/2 right-2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  {availableGenres.length > 0 && (
+                    <select
+                      aria-label="Filter by genre"
+                      value={genreFilter}
+                      onChange={(e) => setGenreFilter(e.target.value)}
+                      className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-2.5 text-xs text-[var(--text-secondary)] focus:border-[var(--accent)] focus:outline-none"
+                    >
+                      <option value="all">All Genres</option>
+                      {availableGenres.map((g) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <select
+                    aria-label="Filter type"
+                    value={filterMode}
+                    onChange={(e) => setFilterMode(e.target.value as FilterMode)}
+                    className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-2.5 text-xs text-[var(--text-secondary)] focus:border-[var(--accent)] focus:outline-none"
+                  >
+                    <option value="all">All Titles</option>
+                    <option value="top-picks">Top Picks</option>
+                    <option value="rewatches">Rewatches / Replays</option>
+                  </select>
+
+                  <select
+                    aria-label="Sort titles"
+                    value={sortMode}
+                    onChange={(e) => setSortMode(e.target.value as SortMode)}
+                    className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-2.5 text-xs text-[var(--text-secondary)] focus:border-[var(--accent)] focus:outline-none"
+                  >
+                    <option value="rank">Rank Order</option>
+                    <option value="rating">Highest Rated</option>
+                    <option value="newest">Newest Added</option>
+                    <option value="release">Release Year</option>
+                    <option value="title">Title A–Z</option>
+                  </select>
+                </>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={toggleAllSections}
-              className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-4 py-1.5 text-[13px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              className="h-8 shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-4 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             >
               {allExpanded ? "Collapse All" : "Expand All"}
             </button>
@@ -414,18 +626,24 @@ export function WrappedDashboard({
           {/* Section List */}
           <div className="mt-7 space-y-5">
             {categorySections.map((sec) => {
-              const sectionItems = items.filter(
+              const rawSectionItems = items.filter(
                 (item) =>
                   item.category === activeCategory && item.section === sec.key
               );
+              const displayedItems = filterAndSortItems(rawSectionItems);
               return (
                 <SectionBanner
                   key={sec.key}
                   section={sec}
                   year={activeYear}
                   category={activeCategory}
-                  items={sectionItems}
+                  items={displayedItems}
                   expanded={Boolean(expandedMap[sec.key])}
+                  canReorder={!isFiltered}
+                  showRank={sortMode === "rank" || sortMode === "rating"}
+                  onReorder={(orderedIds) =>
+                    void handleReorderSection(sec.key, orderedIds)
+                  }
                   onToggle={() =>
                     setExpandedMap((prev) => ({
                       ...prev,
@@ -448,9 +666,7 @@ export function WrappedDashboard({
           <span>
             {user.displayName}&apos;s {activeYear} Wrapped
           </span>
-          <span>
-            {visibleCategories.map((c) => c.label).join(" · ")}
-          </span>
+          <span>{visibleCategories.map((c) => c.label).join(" · ")}</span>
         </div>
       </footer>
 
@@ -463,6 +679,7 @@ export function WrappedDashboard({
         activeCategory={activeCategory}
         onUpdateUser={handleUpdateUser}
         onLogout={handleLogout}
+        onDataImported={() => refreshCurrentYear(activeYear)}
       />
 
       {/* Share Modal */}
@@ -471,6 +688,24 @@ export function WrappedDashboard({
         onClose={() => setShareOpen(false)}
         displayName={user.displayName}
         year={activeYear}
+      />
+
+      {/* Stats & Story Card Modal */}
+      <StatsModal
+        open={statsOpen}
+        onClose={() => setStatsOpen(false)}
+        displayName={user.displayName}
+        year={activeYear}
+        palette={user.preferences.palette}
+        items={items}
+      />
+
+      {/* Multi-Year Comparison Modal */}
+      <CompareYearsModal
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        years={user.years}
+        activeYear={activeYear}
       />
 
       {/* Add Title Search Modal */}

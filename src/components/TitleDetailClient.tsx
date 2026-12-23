@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  Crown,
   ExternalLink,
   FolderInput,
   Globe,
@@ -11,6 +12,7 @@ import {
   NotebookPen,
   Play,
   Repeat,
+  Star,
   Trash2,
   User,
   Users,
@@ -19,7 +21,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { SECTIONS, getCategoryMeta } from "@/lib/catalog";
+import { getAllSections, getCategoryMeta } from "@/lib/catalog";
 import type { SafeUser, SectionKey, WrappedItem } from "@/lib/types";
 
 interface TitleDetailClientProps {
@@ -69,10 +71,14 @@ export function TitleDetailClient({
   }, [theaterOpen]);
 
   const catMeta = getCategoryMeta(item.category);
-  const availableSections = SECTIONS.filter(
+  const allSections = getAllSections(
+    user.preferences.sectionOverrides,
+    user.preferences.customSections
+  );
+  const availableSections = allSections.filter(
     (s) => !s.categories || s.categories.includes(item.category)
   );
-  const sectionMeta = SECTIONS.find((s) => s.key === item.section);
+  const sectionMeta = allSections.find((s) => s.key === item.section);
   const sectionTitle = sectionMeta ? sectionMeta.getTitle(item.year) : item.section;
   const rewatchLabel = item.category === "games" ? "Replay" : "Rewatch";
   const allowRewatchToggle =
@@ -150,6 +156,27 @@ export function TitleDetailClient({
       await patchItem(
         { isRewatch: !item.isRewatch },
         `Could not update ${rewatchLabel.toLowerCase()} tag.`
+      );
+    } finally {
+      setUpdatingMeta(false);
+    }
+  }
+
+  async function handleRatingChange(nextRating: number | null) {
+    setUpdatingMeta(true);
+    try {
+      await patchItem({ rating: nextRating }, "Could not save rating.");
+    } finally {
+      setUpdatingMeta(false);
+    }
+  }
+
+  async function handleToggleTopPick() {
+    setUpdatingMeta(true);
+    try {
+      await patchItem(
+        { isTopPick: !item.isTopPick },
+        "Could not update Pick of the Year."
       );
     } finally {
       setUpdatingMeta(false);
@@ -347,6 +374,60 @@ export function TitleDetailClient({
                     {item.isRewatch
                       ? `${rewatchLabel} (On)`
                       : `Mark as ${rewatchLabel}`}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={updatingMeta}
+                  onClick={() => void handleToggleTopPick()}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
+                    item.isTopPick
+                      ? "border-amber-400/70 bg-amber-400/15 text-amber-300"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/85 text-[var(--text-secondary)] hover:border-amber-400/50 hover:text-amber-300"
+                  }`}
+                >
+                  <Crown
+                    className={`h-3.5 w-3.5 ${item.isTopPick ? "fill-amber-300" : ""}`}
+                  />
+                  {item.isTopPick ? `Pick of ${item.year}` : `Crown as Pick`}
+                </button>
+              </div>
+
+              {/* Personal Rating Bar (1-10) */}
+              <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+                <span className="font-mono-label mr-1 inline-flex items-center gap-1 text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
+                  <Star className="h-3 w-3 text-amber-300" />
+                  Rating
+                </span>
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((score) => {
+                  const active = item.rating === score;
+                  return (
+                    <button
+                      key={score}
+                      type="button"
+                      disabled={updatingMeta}
+                      onClick={() =>
+                        void handleRatingChange(active ? null : score)
+                      }
+                      className={`flex h-7 w-7 items-center justify-center rounded-md border text-[11px] font-semibold transition disabled:opacity-50 ${
+                        active
+                          ? "border-amber-400 bg-amber-400 text-black"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 text-[var(--text-secondary)] hover:border-amber-400/60 hover:text-amber-300"
+                      }`}
+                    >
+                      {score}
+                    </button>
+                  );
+                })}
+                {typeof item.rating === "number" && (
+                  <button
+                    type="button"
+                    disabled={updatingMeta}
+                    onClick={() => void handleRatingChange(null)}
+                    className="ml-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    Clear
                   </button>
                 )}
               </div>

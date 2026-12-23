@@ -8,11 +8,29 @@ export type AppearanceMode = "dark" | "light";
 
 export type CategoryId = "movies" | "series" | "kdramas" | "anime" | "games";
 
-export type SectionKey =
+export type DefaultSectionKey =
   | "best-of-year"
   | "best-watched"
   | "in-theatres"
   | "biggest-misses";
+
+export type SectionKey = DefaultSectionKey | (string & {});
+
+export type SectionColor = "blue" | "emerald" | "amber" | "rose" | "violet";
+
+export interface CustomSectionDefinition {
+  key: string;
+  title: string;
+  description: string;
+  color: SectionColor;
+  categories?: CategoryId[]; // undefined = all categories
+}
+
+export interface SectionOverride {
+  title?: string;
+  description?: string;
+  color?: SectionColor;
+}
 
 export type MediaSource =
   | "tmdb"
@@ -23,6 +41,7 @@ export type MediaSource =
   | "tvmaze"
   | "itunes"
   | "steam"
+  | "wikipedia"
   | "manual";
 
 export interface CastMember {
@@ -53,6 +72,9 @@ export interface WrappedItem {
   trailerUrl?: string | null;
   isRewatch?: boolean;
   personalNote?: string;
+  rating?: number | null;
+  isTopPick?: boolean;
+  sortOrder?: number;
   addedAt: string;
 }
 
@@ -89,6 +111,8 @@ export interface UserPreferences {
   visibleCategories: CategoryId[];
   visibleSections: SectionKey[];
   noRewatchesRule: boolean;
+  customSections?: CustomSectionDefinition[];
+  sectionOverrides?: Record<string, SectionOverride>;
 }
 
 export interface SafeUser {

@@ -24,9 +24,17 @@ A personal, multi-user **Year-in-Review Media Archive** across **Movies, Series,
   - Auto-populates posters, release years, genres, synopses, cast & credits with actor photos, and YouTube trailer links
   - Full Title Detail Page (`/title/[id]`) with cast/credits cards, inline YouTube trailer preview + theater modal, custom trailer link editor, item removal, and *"More in [Section]"* row
 
-- **Phase 3 — Cloud Database & Public Sharing** *(Code Ready)*
-  - Read-only shareable Wrapped links per user/year (`/share/[token]`) with link creation, copy, preview, and revocation *(Completed)*
-  - Dual-mode **Supabase / PostgreSQL** adapter in `src/lib/db.ts` (uses local JSON until `SUPABASE_URL` & `SUPABASE_SERVICE_ROLE_KEY` are set), plus [`supabase/schema.sql`](supabase/schema.sql) and [`scripts/migrate-to-supabase.mjs`](scripts/migrate-to-supabase.mjs) *(Ready to connect)*
+- **Phase 3 — Cloud Database, Public Sharing & Power Features** *(Completed)*
+  - Read-only shareable Wrapped links per user/year (`/share/[token]`) with link creation, copy, preview, and revocation
+  - Live **Supabase / PostgreSQL** backend ([`supabase/schema.sql`](supabase/schema.sql), `sb_secret_...` compatible) with local JSON fallback & [`scripts/migrate-to-supabase.mjs`](scripts/migrate-to-supabase.mjs)
+  - **Ratings (1–10) & Picks of the Year** crown badges (1 per category/year)
+  - **Wrapped Stats & downloadable PNG Story Card** (`1080×1920`)
+  - **Archive Search, Genre/Type Filters & Sort** (`Rank`, `Highest Rated`, `Newest`, `Release Year`, `A–Z`)
+  - **Drag-and-Drop Ranking** inside sections (plus mobile `←`/`→` reorder buttons)
+  - **Zero-key Console Games** fallback via Wikipedia (merged with Steam Store results)
+  - **Custom Sections & Rename** (default section renaming + custom colored lists)
+  - **Multi-Year Comparison** modal (`Stats`, category bars, top picks side-by-side)
+  - **Import / Export Backup** (JSON backup, CSV spreadsheet, and Letterboxd CSV movies import)
 
 - **Phase 4 — Cross-Platform Packaging (Windows, macOS & Android)** *(Documented)*
   - See [`docs/PACKAGING.md`](docs/PACKAGING.md) for Tauri / Electron desktop builds and Capacitor Android `.apk` setup

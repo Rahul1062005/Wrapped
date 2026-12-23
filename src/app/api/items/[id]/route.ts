@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { SECTIONS } from "@/lib/catalog";
+import { getAllSections } from "@/lib/catalog";
 import {
   deleteItemForUser,
+  findUserById,
   getItemByIdForUser,
   updateItemForUser,
 } from "@/lib/db";
@@ -42,6 +43,9 @@ export async function PATCH(
       personalNote?: string;
       isRewatch?: boolean;
       section?: SectionKey;
+      rating?: number | null;
+      isTopPick?: boolean;
+      sortOrder?: number;
     };
 
     const updates: Parameters<typeof updateItemForUser>[2] = {};
@@ -71,12 +75,54 @@ export async function PATCH(
       }
       updates.isRewatch = body.isRewatch;
     }
+    if (body.rating !== undefined) {
+      if (body.rating === null) {
+        updates.rating = null;
+      } else if (
+        typeof body.rating === "number" &&
+        Number.isFinite(body.rating) &&
+        body.rating >= 0 &&
+        body.rating <= 10
+      ) {
+        updates.rating = Math.round(body.rating * 2) / 2;
+      } else {
+        return NextResponse.json(
+          { error: "Rating must be between 0 and 10." },
+          { status: 400 }
+        );
+      }
+    }
+    if (body.isTopPick !== undefined) {
+      if (typeof body.isTopPick !== "boolean") {
+        return NextResponse.json(
+          { error: "Invalid top pick value." },
+          { status: 400 }
+        );
+      }
+      updates.isTopPick = body.isTopPick;
+    }
+    if (body.sortOrder !== undefined) {
+      if (typeof body.sortOrder !== "number" || !Number.isFinite(body.sortOrder)) {
+        return NextResponse.json(
+          { error: "Invalid sort order." },
+          { status: 400 }
+        );
+      }
+      updates.sortOrder = Math.round(body.sortOrder);
+    }
     if (body.section !== undefined) {
-      const existing = await getItemByIdForUser(userId, id);
+      const [existing, user] = await Promise.all([
+        getItemByIdForUser(userId, id),
+        findUserById(userId),
+      ]);
       if (!existing) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
       }
-      const targetSection = SECTIONS.find(
+      const allSections = getAllSections(
+        user?.preferences.sectionOverrides,
+        user?.preferences.customSections
+      );
+      const targetSection = allSections.find(
         (s) =>
           s.key === body.section &&
           (!s.categories || s.categories.includes(existing.category))

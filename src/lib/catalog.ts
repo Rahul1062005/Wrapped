@@ -1,4 +1,12 @@
-import type { CategoryId, SectionKey, ThemePalette, UserPreferences } from "./types";
+import type {
+  CategoryId,
+  CustomSectionDefinition,
+  SectionColor,
+  SectionKey,
+  SectionOverride,
+  ThemePalette,
+  UserPreferences,
+} from "./types";
 
 export interface CategoryMeta {
   id: CategoryId;
@@ -10,11 +18,24 @@ export interface CategoryMeta {
 export interface SectionMeta {
   key: SectionKey;
   number: string;
-  color: "blue" | "emerald" | "amber" | "rose";
+  color: SectionColor;
   getTitle: (year: number) => string;
   getDescription: (year: number, category: CategoryId) => string;
   categories?: CategoryId[]; // undefined = all categories
+  isCustom?: boolean;
 }
+
+export const SECTION_COLORS: {
+  id: SectionColor;
+  label: string;
+  hex: string;
+}[] = [
+  { id: "blue", label: "Blue", hex: "#2eb4ef" },
+  { id: "emerald", label: "Emerald", hex: "#24cc87" },
+  { id: "amber", label: "Amber", hex: "#eeb01e" },
+  { id: "rose", label: "Rose", hex: "#e85470" },
+  { id: "violet", label: "Violet", hex: "#a78bfa" },
+];
 
 export const CATEGORIES: CategoryMeta[] = [
   {
@@ -101,25 +122,62 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   visibleCategories: ["movies", "series", "kdramas", "anime", "games"],
   visibleSections: ["best-of-year", "best-watched", "in-theatres", "biggest-misses"],
   noRewatchesRule: true,
+  customSections: [],
+  sectionOverrides: {},
 };
 
 export function getCategoryMeta(id: CategoryId): CategoryMeta {
   return CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
 }
 
+export function getAllSections(
+  sectionOverrides?: Record<string, SectionOverride>,
+  customSections?: CustomSectionDefinition[]
+): SectionMeta[] {
+  const defaults = SECTIONS.map((sec) => {
+    const ov = sectionOverrides?.[sec.key];
+    if (!ov) return sec;
+    return {
+      ...sec,
+      color: ov.color ?? sec.color,
+      getTitle: (year: number) => ov.title?.trim() || sec.getTitle(year),
+      getDescription: (year: number, cat: CategoryId) =>
+        ov.description?.trim() || sec.getDescription(year, cat),
+    };
+  });
+
+  const customs: SectionMeta[] = (customSections ?? []).map((cs, idx) => ({
+    key: cs.key,
+    number: String(defaults.length + idx + 1).padStart(2, "0"),
+    color: cs.color ?? "violet",
+    getTitle: () => cs.title,
+    getDescription: () => cs.description || "Custom curated section.",
+    categories: cs.categories && cs.categories.length > 0 ? cs.categories : undefined,
+    isCustom: true,
+  }));
+
+  return [...defaults, ...customs];
+}
+
 export function getSectionsForCategory(
   category: CategoryId,
-  visibleSections: SectionKey[]
+  visibleSections: SectionKey[],
+  sectionOverrides?: Record<string, SectionOverride>,
+  customSections?: CustomSectionDefinition[]
 ): SectionMeta[] {
-  const filtered = SECTIONS.filter((s) => {
+  const all = getAllSections(sectionOverrides, customSections);
+  const filtered = all.filter((s) => {
     const allowedInCategory = !s.categories || s.categories.includes(category);
-    const enabledInSettings = visibleSections.includes(s.key);
+    const enabledInSettings = s.isCustom || visibleSections.includes(s.key);
     return allowedInCategory && enabledInSettings;
   });
 
-  // Re-number sequentially (01, 02, 03...) based on visible sections in this category
   return filtered.map((sec, idx) => ({
     ...sec,
     number: String(idx + 1).padStart(2, "0"),
   }));
+}
+
+export function getSectionColorHex(color: SectionColor): string {
+  return SECTION_COLORS.find((c) => c.id === color)?.hex ?? "#2eb4ef";
 }

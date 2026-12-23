@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { addItemForUser, getUserItemsForYear } from "@/lib/db";
+import { addItemForUser, getAllUserItems, getUserItemsForYear } from "@/lib/db";
 import { extractYoutubeId, findYoutubeTrailerId } from "@/lib/mediaProviders";
 import type { CategoryId, MediaSource, SectionKey } from "@/lib/types";
 
@@ -11,6 +11,11 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
+  if (searchParams.get("all") === "true") {
+    const items = await getAllUserItems(userId);
+    return NextResponse.json({ items });
+  }
+
   const year = Number(searchParams.get("year")) || new Date().getFullYear();
   const items = await getUserItemsForYear(userId, year);
   return NextResponse.json({ items });
@@ -43,6 +48,8 @@ export async function POST(request: Request) {
       trailerUrl?: string | null;
       isRewatch?: boolean;
       personalNote?: string;
+      rating?: number | null;
+      isTopPick?: boolean;
     };
 
     if (!body.title?.trim() || !body.category || !body.section || !body.year) {
@@ -50,6 +57,11 @@ export async function POST(request: Request) {
         { error: "Missing required item fields." },
         { status: 400 }
       );
+    }
+
+    let rating: number | null = null;
+    if (typeof body.rating === "number" && Number.isFinite(body.rating)) {
+      rating = Math.min(10, Math.max(0, Math.round(body.rating * 2) / 2));
     }
 
     let ytId =
@@ -85,6 +97,8 @@ export async function POST(request: Request) {
       trailerUrl,
       isRewatch: Boolean(body.isRewatch),
       personalNote: body.personalNote?.trim() || undefined,
+      rating,
+      isTopPick: Boolean(body.isTopPick),
     });
 
     return NextResponse.json({ item }, { status: 201 });
