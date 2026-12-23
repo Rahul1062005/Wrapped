@@ -7,6 +7,7 @@ import {
   Check,
   Copy,
   Crown,
+  Download,
   ExternalLink,
   Globe,
   Lock,
@@ -557,6 +558,14 @@ export function ProfileHubClient({
               </>
             )}
           </button>
+
+          <Link
+            href="/download"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="hidden sm:inline">Get Apps</span>
+          </Link>
 
           <Link
             href={profileUrlPath}

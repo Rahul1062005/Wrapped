@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.wrapped.twa'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "app.wrapped.twa"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+
+        resValue "string", "appName", "Wrapped"
+        resValue "string", "launcherName", "Wrapped"
+        resValue "string", "hostName", "wrapped-sandy-xi.vercel.app"
+        resValue "string", "launchUrl", "https://wrapped-sandy-xi.vercel.app/"
+        resValue "color", "colorPrimary", "#141210"
+        resValue "color", "backgroundColor", "#141210"
+        resValue "color", "navigationColor", "#141210"
+        resValue "bool", "enableNotification", "true"
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("KEYSTORE_PATH")
+            if (ksPath && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("KEYSTORE_PATH") && file(System.getenv("KEYSTORE_PATH")).exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
